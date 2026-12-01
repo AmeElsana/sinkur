@@ -1,0 +1,14 @@
+---
+description: Monochrome industrial UI — no generic AI dashboards
+globs: apps/web/**/*
+alwaysApply: false
+---
+
+# Sinkur UI
+
+Follow `docs/02-product-design-manifesto.md` and `docs/20-design-system-spec.md`.
+
+- Monochrome first; semantic color only for success, warning, danger (always paired with text).
+- Forbidden: gradients, glassmorphism, decorative illustrations, neon accents, dashboard card grids as home.
+- Dispatch: search + data tables; history: timelines; one primary action per major region.
+- Adapt Apple HIG spacing per `docs/designs/sinkur-ui-figma.md`; not system blue as brand primary.

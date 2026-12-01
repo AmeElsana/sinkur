@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sinkur
+      POSTGRES_PASSWORD: sinkur
+      POSTGRES_DB: sinkur
+    ports:
+      - "5432:5432"
+    volumes:
+      - sinkur_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sinkur -d sinkur"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sinkur_pg:

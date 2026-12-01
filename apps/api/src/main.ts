@@ -1,0 +1,43 @@
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import { createDb } from "@sinkur/db";
+import { registerHealthRoutes } from "./routes/health.js";
+import { registerTenantAuth } from "./plugins/tenant-auth.js";
+import { registerCustomerRoutes } from "./routes/v1/customers.js";
+import { registerJobRoutes } from "./routes/v1/jobs.js";
+import { registerInvoiceRoutes } from "./routes/v1/invoices.js";
+import { registerEstimateRoutes } from "./routes/v1/estimates.js";
+import "./types/auth.js";
+
+const port = Number(process.env.API_PORT ?? 3001);
+const databaseUrl =
+  process.env.DATABASE_URL ?? "postgresql://sinkur:sinkur@localhost:5432/sinkur";
+const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
+
+async function buildServer() {
+  const app = Fastify({ logger: true });
+  const db = createDb(databaseUrl);
+
+  await app.register(cors, {
+    origin: webOrigin,
+    credentials: true,
+  });
+
+  await registerHealthRoutes(app, db);
+  await registerTenantAuth(app, db);
+  await registerCustomerRoutes(app, db);
+  await registerJobRoutes(app, db);
+  await registerInvoiceRoutes(app, db);
+  await registerEstimateRoutes(app, db);
+
+  return app;
+}
+
+const app = await buildServer();
+
+try {
+  await app.listen({ port, host: "0.0.0.0" });
+} catch (err) {
+  app.log.error(err);
+  process.exit(1);
+}

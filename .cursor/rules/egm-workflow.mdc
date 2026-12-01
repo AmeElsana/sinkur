@@ -1,0 +1,10 @@
+---
+description: Elephant-Goldfish build gate and contract tiers
+alwaysApply: true
+---
+
+# EGM build gate
+
+- Implement from approved `docs/designs/sinkur-mvp-v1.md` (Status: Approved) plus Tier A docs in `docs/README.md`.
+- Do not treat `docs/archive/36-architecture-gap-analysis.md` as open requirements; use `docs/37-finding-closure-register.md` and lifecycles.
+- New features after MVP: document in `docs/designs/` before code.

@@ -1,0 +1,2 @@
+CREATE USER sinkur WITH PASSWORD 'sinkur';
+CREATE DATABASE sinkur OWNER sinkur;

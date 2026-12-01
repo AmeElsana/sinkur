@@ -1,0 +1,16 @@
+:root {
+  --surface: #ffffff;
+  --text-primary: #000000;
+  --text-secondary: #525252;
+  --border: #e5e5e5;
+  --danger: #b91c1c;
+  --success: #15803d;
+  --warning: #a16207;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, Inter, sans-serif;
+  background: var(--surface);
+  color: var(--text-primary);
+}

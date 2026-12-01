@@ -1,0 +1,26 @@
+{
+  "name": "@sinkur/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sinkur/db": "workspace:*",
+    "@sinkur/domain": "workspace:*",
+    "drizzle-orm": "^0.38.3",
+    "fastify": "^4.28.1",
+    "@fastify/cors": "^9.0.1",
+    "@clerk/backend": "^1.21.3"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
