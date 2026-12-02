@@ -19,11 +19,56 @@ Product specs live in [`docs/`](docs/). Implementation follows [`docs/designs/si
 
 Set `DEV_TENANT_ID` to your pilot tenant UUID (from `pnpm db:bootstrap`).
 
-### Phase 1 (in progress)
+### Phase 1–2 (pilot loop)
 
-- API: customers, jobs, schedule, transitions, timeline under `/v1/tenants/{tenantId}/...`
+- API: customers, jobs, schedule, transitions, timeline, estimates, invoices under `/v1/tenants/{tenantId}/...`
 - **Dev auth:** headers `x-clerk-user-id` and optional `x-role` (until Clerk is wired)
-- Run scenario integration test (API must be up):  
-  `RUN_INTEGRATION_TESTS=1 DEV_TENANT_ID=<uuid> pnpm --filter @sinkur/api test`
+- Web loads repo-root `.env` for `DEV_TENANT_ID` (see `apps/web/next.config.ts`)
+- Run integration tests (API must be up):
+  ```powershell
+  $env:RUN_INTEGRATION_TESTS = "1"
+  $env:DEV_TENANT_ID = "<uuid-from-bootstrap>"
+  pnpm --filter @sinkur/api test
+  ```
+  Covers scenario 2 (through complete), scenario 2 billing (invoice + duplicate draft), scenario 1 estimate path, **today workspace**, search, and closure findings **1–2** when sandbox flags are enabled on the API process:
+
+  Set `ALLOW_MEMBERSHIP_SANDBOX=1` and `ALLOW_PAYMENT_SANDBOX_SEED=1` in `.env` (API loads via `tsx --env-file`) so closure tests 1–2 can grant probe users and seed orphan settlements.
+
+### Phase 2b–5 (MVP pilot)
+
+- **2b:** `membership_revocations` gate; closure tests 1–2.
+- **3:** Cash on `/invoices/{id}`, `POST .../payments`, reconcile UI when `DEV_ALLOW_RECONCILE_UI=1`; Stripe PaymentIntents + dev webhook when keys set.
+- **4:** `GET .../search` and queue search box (customer `tsvector`).
+- **5:** Evidence for findings 1, 2, 3, 7, 17 in [docs/37-finding-closure-register.md](docs/37-finding-closure-register.md).
+
+Field technicians: `/my-jobs` → `/jobs/{id}?view=field` (limited transitions).
+
+### CRM essentials (approved [docs/designs/crm-essentials-v1.md](docs/designs/crm-essentials-v1.md))
+
+- `/customers` directory (search + pagination), edit customer, add property, notes on timeline
+- `/invoices` index with status filter
+- `/estimates/{id}` draft → send → approve (opens job)
+- Follow-on job from completed job (`predecessorJobId`)
+- List APIs support `cursor` + `limit` on customers, jobs, invoices
+
+After pull: `pnpm db:migrate` (includes `0005_crm_essentials` for `estimates.linked_job_id`).
+
+### Today dashboard (approved [docs/designs/today-dashboard-v1.md](docs/designs/today-dashboard-v1.md))
+
+- Office home **`/`** → agenda, follow-ups, workload chart, MapLibre dispatch map (see [session summary](docs/2026-12-02-session-summary.md)).
+- API: `GET /v1/tenants/{tenantId}/today`; schedule accepts optional `scheduledAt` on jobs.
+- Optional `OPENAI_API_KEY` for a one-line briefing on the home page.
+
+### Playwright smoke (approved [docs/designs/playwright-smoke-v1.md](docs/designs/playwright-smoke-v1.md))
+
+Requires **API + web** running and `DEV_TENANT_ID` in `.env`.
+
+```powershell
+pnpm install
+cd apps/web; npx playwright install chromium
+pnpm test:smoke
+```
+
+Covers Today, queue, customers, and invoices (`@smoke` tag). Add or update specs in the same change set as new web features.
 
 OpenAPI: [`packages/contracts/openapi/v1.yaml`](packages/contracts/openapi/v1.yaml)

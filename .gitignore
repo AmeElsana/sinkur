@@ -3,7 +3,12 @@
 !.dev/docs/reviews/.gitkeep
 
 node_modules/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 dist/
+*.tsbuildinfo
 .next/
 .env
 .env.*

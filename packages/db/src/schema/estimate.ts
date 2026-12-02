@@ -1,6 +1,7 @@
 import { pgTable, uuid, text, timestamp, integer } from "drizzle-orm/pg-core";
 import { tenants } from "./tenancy.js";
 import { customers, properties } from "./customer.js";
+import { jobs } from "./job.js";
 
 export const estimates = pgTable("estimates", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -12,6 +13,7 @@ export const estimates = pgTable("estimates", {
     .references(() => customers.id, { onDelete: "restrict" }),
   propertyId: uuid("property_id").references(() => properties.id),
   status: text("status").notNull().default("draft"),
+  linkedJobId: uuid("linked_job_id").references(() => jobs.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -168,7 +168,10 @@ Before new `POST .../payments` on an invoice with uncertain state, call Stripe l
 | `/queue` | office | Data table |
 | `/customers/{id}` | office | Grouped sections + timeline strip |
 | `/jobs/{id}` | office | Full actions |
+| `/invoices` | office | Invoice index + status filter |
 | `/invoices/{id}` | office | Issue + collect; cash duplicate conflict UI |
+| `/customers` | office | Customer directory + record edit |
+| `/estimates/{id}` | office | Draft → send → approve (pilot); see [crm-essentials-v1.md](crm-essentials-v1.md) |
 | `/my-jobs` | technician | List + `/jobs/{id}` limited actions |
 
 **shadcn guard:** install components but **do not** import default violet theme; tokens in `apps/web/styles/tokens.css` from doc 02.

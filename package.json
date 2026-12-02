@@ -10,6 +10,7 @@
     "dev:web": "pnpm --filter @sinkur/web dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "test:smoke": "pnpm --filter @sinkur/web test:smoke",
     "db:ensure": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ensure-sinkur-db.ps1",
     "db:migrate": "pnpm --filter @sinkur/db migrate",
     "db:bootstrap": "pnpm --filter @sinkur/db bootstrap",

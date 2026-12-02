@@ -25,7 +25,8 @@ Sinkur uses the [Elephant–Goldfish Model](https://github.com/google/elephant-g
 |--------|----------|
 | New feature, module, or schema | Update or add under `docs/designs/` → Goldfish → **Approved** → code |
 | Bug fix within approved design | Code; note drift in design if behavior changes |
-| One-line fix, typo | Skip EGM |
+| Web/API feature or route change | Code + `apps/api/test/integration` as needed + `apps/web/e2e` `@smoke` per [playwright-smoke-v1.md](designs/playwright-smoke-v1.md) |
+| One-line fix, typo | Skip EGM (smoke only if user-facing copy/selector breaks) |
 
 ## Build gate
 

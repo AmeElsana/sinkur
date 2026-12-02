@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import {
   customers,
@@ -18,6 +18,7 @@ import {
 import { requireDispatcher } from "../../plugins/tenant-auth.js";
 import { recordTimeline } from "../../lib/timeline.js";
 import { withIdempotency } from "../../lib/idempotency.js";
+import { encodeTimeIdCursor, parseLimit, parseTimeIdCursor } from "../../lib/pagination.js";
 
 interface CreateJobBody {
   customerId: string;
@@ -114,14 +115,17 @@ export async function registerJobRoutes(app: FastifyInstance, db: Db) {
     },
   );
 
-  app.get<{ Params: { tenantId: string }; Querystring: { status?: string } }>(
-    "/v1/tenants/:tenantId/jobs",
-    async (request, reply) => {
+  app.get<{
+    Params: { tenantId: string };
+    Querystring: { status?: string; cursor?: string; limit?: string };
+  }>("/v1/tenants/:tenantId/jobs", async (request, reply) => {
       const auth = request.auth;
       if (!auth) return reply.status(403).send({ error: "forbidden" });
 
       const { tenantId } = request.params;
       const statusFilter = request.query.status;
+      const limit = parseLimit(request.query.limit);
+      const cursor = parseTimeIdCursor(request.query.cursor);
 
       if (auth.role === "technician") {
         const assigned = await db
@@ -158,20 +162,35 @@ export async function registerJobRoutes(app: FastifyInstance, db: Db) {
       if (statusFilter) {
         conditions.push(eq(jobs.status, statusFilter));
       }
+      if (cursor) {
+        conditions.push(
+          or(
+            lt(jobs.updatedAt, cursor.at),
+            and(eq(jobs.updatedAt, cursor.at), lt(jobs.id, cursor.id)),
+          )!,
+        );
+      }
       const rows = await db
         .select()
         .from(jobs)
         .where(and(...conditions))
-        .orderBy(desc(jobs.updatedAt))
-        .limit(100);
+        .orderBy(desc(jobs.updatedAt), desc(jobs.id))
+        .limit(limit + 1);
+
+      const page = rows.slice(0, limit);
+      const nextCursor =
+        rows.length > limit
+          ? encodeTimeIdCursor(page[page.length - 1]!.updatedAt, page[page.length - 1]!.id)
+          : null;
 
       return {
-        items: rows.map((j) => ({
+        items: page.map((j) => ({
           id: j.id,
           status: j.status,
           customerId: j.customerId,
           updatedAt: j.updatedAt.toISOString(),
         })),
+        nextCursor,
       };
     },
   );
@@ -405,11 +424,24 @@ async function applyTransition(
   }
 
   return await db.transaction(async (tx) => {
+    const scheduleBody = body as ScheduleBody;
     if (mappedTransition === "schedule") {
-      const scheduleBody = body as ScheduleBody;
       if (!scheduleBody.technicianClerkUserId) {
         return { status: 400, body: { error: "missing_technician" } as object };
       }
+      if (scheduleBody.scheduledAt && !Number.isFinite(Date.parse(scheduleBody.scheduledAt))) {
+        return { status: 400, body: { error: "invalid_visit_time" } as object };
+      }
+    }
+    const [updated] = await tx
+      .update(jobs)
+      .set({ status: next, updatedAt: new Date() })
+      .where(and(eq(jobs.tenantId, tenantId), eq(jobs.id, jobId), eq(jobs.status, job.status)))
+      .returning();
+    if (!updated) return { status: 409, body: { error: "invalid_transition" } as object };
+    if (mappedTransition === "schedule") {
+      await tx.update(jobAssignments).set({ active: false })
+        .where(and(eq(jobAssignments.tenantId, tenantId), eq(jobAssignments.jobId, jobId), eq(jobAssignments.active, true)));
       await tx.insert(jobAssignments).values({
         tenantId,
         jobId,
@@ -420,12 +452,6 @@ async function applyTransition(
         active: true,
       });
     }
-
-    const [updated] = await tx
-      .update(jobs)
-      .set({ status: next, updatedAt: new Date() })
-      .where(eq(jobs.id, jobId))
-      .returning();
 
     if (mappedTransition === "complete") {
       const existingPerformed = await tx

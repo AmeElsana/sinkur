@@ -1,0 +1,44 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const OFFICE_PREFIXES = ["/queue", "/jobs", "/customers", "/invoices"];
+
+function NavLink({
+  href,
+  children,
+  officeSection,
+}: {
+  href: string;
+  children: React.ReactNode;
+  officeSection?: boolean;
+}) {
+  const pathname = usePathname();
+  const active = officeSection
+    ? OFFICE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+    : href === "/"
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link href={href} data-active={active ? "true" : undefined}>
+      {children}
+    </Link>
+  );
+}
+
+export function AppNav() {
+  return (
+  <nav className="app-nav" aria-label="Main">
+    <div className="app-nav-label">Office</div>
+    <NavLink href="/">Today</NavLink>
+    <NavLink href="/queue" officeSection>
+      Dispatch queue
+    </NavLink>
+    <NavLink href="/customers">Customers</NavLink>
+    <NavLink href="/invoices">Invoices</NavLink>
+    <div className="app-nav-label">Field</div>
+    <NavLink href="/my-jobs">My jobs</NavLink>
+  </nav>
+  );
+}

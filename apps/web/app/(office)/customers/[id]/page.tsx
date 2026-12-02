@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { apiGet } from "@/lib/server-api";
+import { PageHeader } from "@/components/page-header";
+import { TimelineList } from "@/components/timeline-list";
+import { AddPropertyForm, CustomerEditForm, CustomerNoteForm } from "./customer-forms";
 
 const tenantId = process.env.DEV_TENANT_ID;
 
@@ -7,6 +10,7 @@ type Customer = {
   id: string;
   name: string;
   email: string | null;
+  phones?: string[];
   properties: { id: string; line1: string; city: string; state: string }[];
 };
 
@@ -16,7 +20,12 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
 
   if (!tenantId) {
-    return <main style={{ padding: "2rem" }}>Set DEV_TENANT_ID in .env</main>;
+    return (
+      <>
+        <PageHeader title="Customer" />
+        <p className="alert alert--error">Set DEV_TENANT_ID in .env</p>
+      </>
+    );
   }
 
   let customer: Customer | null = null;
@@ -30,37 +39,43 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   }
 
   return (
-    <main style={{ padding: "2rem", maxWidth: 720 }}>
-      <Link href="/queue">← Queue</Link>
+    <>
+      <Link href="/customers" className="back-link">
+        ← Back to customers
+      </Link>
       {customer ? (
         <>
-          <h1 style={{ marginTop: "1rem", fontSize: "1.25rem", fontWeight: 600 }}>{customer.name}</h1>
-          {customer.email ? <p style={{ color: "var(--text-secondary)" }}>{customer.email}</p> : null}
-          <section style={{ marginTop: "1.5rem" }}>
-            <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>Properties</h2>
-            <ul style={{ paddingLeft: "1.25rem" }}>
+          <PageHeader title={customer.name} lead={customer.email ?? undefined} />
+          <section style={{ marginTop: "var(--space-6)" }}>
+            <h2 className="section-title">Properties</h2>
+            <ul className="timeline">
               {customer.properties.map((p) => (
                 <li key={p.id}>
-                  {p.line1}, {p.city}, {p.state}
+                  <span>
+                    {p.line1}, {p.city}, {p.state}
+                  </span>
                 </li>
               ))}
             </ul>
           </section>
-          <section style={{ marginTop: "1.5rem" }}>
-            <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>Timeline</h2>
-            <ul style={{ listStyle: "none", padding: 0, marginTop: "0.5rem" }}>
-              {timeline.map((e, i) => (
-                <li key={i} style={{ borderTop: "1px solid var(--border)", padding: "0.5rem 0" }}>
-                  <strong>{e.type}</strong>
-                  <span style={{ color: "var(--text-secondary)", marginLeft: "0.5rem" }}>{e.at}</span>
-                </li>
-              ))}
-            </ul>
+          <CustomerEditForm
+            customerId={customer.id}
+            name={customer.name}
+            email={customer.email}
+            phones={customer.phones ?? []}
+          />
+          <AddPropertyForm customerId={customer.id} />
+          <CustomerNoteForm customerId={customer.id} />
+          <section style={{ marginTop: "var(--space-8)" }}>
+            <h2 className="section-title">Timeline</h2>
+            <TimelineList items={timeline} />
           </section>
         </>
       ) : (
-        <p style={{ marginTop: "1rem" }}>Customer not found.</p>
+        <p className="alert alert--error" style={{ marginTop: "var(--space-4)" }}>
+          Customer not found.
+        </p>
       )}
-    </main>
+    </>
   );
 }

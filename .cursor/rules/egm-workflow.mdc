@@ -8,3 +8,4 @@ alwaysApply: true
 - Implement from approved `docs/designs/sinkur-mvp-v1.md` (Status: Approved) plus Tier A docs in `docs/README.md`.
 - Do not treat `docs/archive/36-architecture-gap-analysis.md` as open requirements; use `docs/37-finding-closure-register.md` and lifecycles.
 - New features after MVP: document in `docs/designs/` before code.
+- After web/API implementation: add or extend API integration tests and Playwright `@smoke` specs per [playwright-smoke-v1.md](../docs/designs/playwright-smoke-v1.md); run `pnpm test:smoke` before considering the change done.

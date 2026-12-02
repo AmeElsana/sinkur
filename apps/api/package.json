@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts",
+    "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "start": "tsx --env-file=../../.env src/main.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -16,7 +16,8 @@
     "drizzle-orm": "^0.38.3",
     "fastify": "^4.28.1",
     "@fastify/cors": "^9.0.1",
-    "@clerk/backend": "^1.21.3"
+    "@clerk/backend": "^1.21.3",
+    "stripe": "^17.7.0"
   },
   "devDependencies": {
     "tsx": "^4.19.2",

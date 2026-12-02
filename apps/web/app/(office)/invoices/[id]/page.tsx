@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { apiGet } from "@/lib/server-api";
+import { formatMoney, shortId } from "@/lib/display";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { InvoiceCollectForm } from "./invoice-collect-form";
 
 const tenantId = process.env.DEV_TENANT_ID;
 
@@ -10,40 +14,131 @@ type Invoice = {
   lines: { description: string; amountCents: number }[];
 };
 
-export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
+type PaymentSummary = {
+  items: { id: string; method: string; amountCents: number; status: string }[];
+  totalCents: number;
+  paidCents: number;
+  balanceDueCents: number;
+};
+
+export default async function InvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ view?: string }>;
+}) {
   const { id } = await params;
+  const { view } = await searchParams;
+  const fieldView = view === "field";
+  const apiRole = fieldView ? "technician" : "dispatcher";
   if (!tenantId) {
-    return <main style={{ padding: "2rem" }}>Set DEV_TENANT_ID</main>;
+    return (
+      <>
+        <PageHeader title="Invoice" />
+        <p className="alert alert--error">Set DEV_TENANT_ID</p>
+      </>
+    );
   }
 
   let invoice: Invoice | null = null;
+  let payments: PaymentSummary | null = null;
   try {
-    invoice = await apiGet<Invoice>(`/v1/tenants/${tenantId}/invoices/${id}`);
+    invoice = await apiGet<Invoice>(`/v1/tenants/${tenantId}/invoices/${id}`, apiRole);
+    payments = await apiGet<PaymentSummary>(
+      `/v1/tenants/${tenantId}/invoices/${id}/payments`,
+      apiRole,
+    );
   } catch {
     invoice = null;
   }
 
+  const totalCents = payments?.totalCents ?? invoice?.lines.reduce((n, l) => n + l.amountCents, 0) ?? 0;
+  const paidCents = payments?.paidCents ?? 0;
+  const balanceDue = payments?.balanceDueCents ?? totalCents - paidCents;
+
   return (
-    <main style={{ padding: "2rem" }}>
-      <Link href="/queue">← Queue</Link>
+    <>
+      <Link href={fieldView ? "/my-jobs" : "/queue"} className="back-link">
+        {fieldView ? "← Back to my jobs" : "← Back to queue"}
+      </Link>
       {invoice ? (
         <>
-          <h1 style={{ marginTop: "1rem" }}>Invoice {invoice.id.slice(0, 8)}</h1>
-          <p>Status: {invoice.status}</p>
-          <p>
-            Job: <Link href={`/jobs/${invoice.jobId}`}>{invoice.jobId.slice(0, 8)}</Link>
-          </p>
-          <ul>
-            {invoice.lines.map((line, i) => (
-              <li key={i}>
-                {line.description} — ${(line.amountCents / 100).toFixed(2)}
-              </li>
-            ))}
-          </ul>
+          <PageHeader title={`Invoice ${shortId(invoice.id)}`} />
+          <dl className="detail-grid">
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <StatusBadge status={invoice.status} />
+              </dd>
+            </div>
+            <div>
+              <dt>Job</dt>
+              <dd>
+                <Link href={`/jobs/${invoice.jobId}`} className="mono">
+                  {shortId(invoice.jobId)}
+                </Link>
+              </dd>
+            </div>
+            <div>
+              <dt>Total</dt>
+              <dd className="amount">{formatMoney(totalCents)}</dd>
+            </div>
+            <div>
+              <dt>Paid</dt>
+              <dd className="amount">{formatMoney(paidCents)}</dd>
+            </div>
+            <div>
+              <dt>Balance due</dt>
+              <dd className="amount">{formatMoney(balanceDue)}</dd>
+            </div>
+          </dl>
+
+          <section style={{ marginTop: "var(--space-8)" }}>
+            <h2 className="section-title">Lines</h2>
+            <ul className="invoice-lines">
+              {invoice.lines.map((line, i) => (
+                <li key={i}>
+                  <span>{line.description}</span>
+                  <span className="amount">{formatMoney(line.amountCents)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {payments && payments.items.length > 0 ? (
+            <section style={{ marginTop: "var(--space-8)" }}>
+              <h2 className="section-title">Payments</h2>
+              <ul className="invoice-lines">
+                {payments.items.map((p) => (
+                  <li key={p.id}>
+                    <span style={{ textTransform: "capitalize" }}>{p.method}</span>
+                    <span className="amount">{formatMoney(p.amountCents)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {invoice.status !== "draft" ? (
+            <InvoiceCollectForm
+              invoiceId={invoice.id}
+              balanceDueCents={balanceDue}
+              canReconcile={!fieldView && process.env.DEV_ALLOW_RECONCILE_UI === "1"}
+              collectRole={fieldView ? "technician" : "dispatcher"}
+              allowCard={!fieldView}
+            />
+          ) : (
+            <p className="alert alert--muted" style={{ marginTop: "var(--space-6)" }}>
+              Issue this invoice from the job page before collecting.
+            </p>
+          )}
         </>
       ) : (
-        <p>Invoice not found</p>
+        <p className="alert alert--error" style={{ marginTop: "var(--space-4)" }}>
+          Invoice not found
+        </p>
       )}
-    </main>
+    </>
   );
 }

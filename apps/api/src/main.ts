@@ -5,8 +5,13 @@ import { registerHealthRoutes } from "./routes/health.js";
 import { registerTenantAuth } from "./plugins/tenant-auth.js";
 import { registerCustomerRoutes } from "./routes/v1/customers.js";
 import { registerJobRoutes } from "./routes/v1/jobs.js";
+import { registerTodayRoutes } from "./routes/v1/today.js";
 import { registerInvoiceRoutes } from "./routes/v1/invoices.js";
 import { registerEstimateRoutes } from "./routes/v1/estimates.js";
+import { registerMembershipRoutes } from "./routes/v1/memberships.js";
+import { registerPaymentRoutes } from "./routes/v1/payments.js";
+import { registerSearchRoutes } from "./routes/v1/search.js";
+import { registerStripeWebhook } from "./routes/webhooks/stripe.js";
 import "./types/auth.js";
 
 const port = Number(process.env.API_PORT ?? 3001);
@@ -27,8 +32,13 @@ async function buildServer() {
   await registerTenantAuth(app, db);
   await registerCustomerRoutes(app, db);
   await registerJobRoutes(app, db);
+  await registerTodayRoutes(app, db);
   await registerInvoiceRoutes(app, db);
   await registerEstimateRoutes(app, db);
+  await registerMembershipRoutes(app, db);
+  await registerPaymentRoutes(app, db);
+  await registerSearchRoutes(app, db);
+  await registerStripeWebhook(app, db);
 
   return app;
 }

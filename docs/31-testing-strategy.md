@@ -10,7 +10,7 @@ Assume synthetic HVAC and plumbing fixtures with two businesses, shared names, t
 
 ## 3. Responsibilities
 
-Domain engineers own transition and invariant tests. Integration owners own contract tests. Release owner collects reproducible scenario evidence.
+Domain engineers own transition and invariant tests. Integration owners own contract tests. Web owners maintain Playwright `@smoke` suites per [designs/playwright-smoke-v1.md](designs/playwright-smoke-v1.md) for each office route change. Release owner collects reproducible scenario evidence.
 
 ## 4. Functional Requirements
 

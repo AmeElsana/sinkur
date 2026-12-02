@@ -9,7 +9,7 @@
   "scripts": {
     "migrate": "drizzle-kit migrate",
     "generate": "drizzle-kit generate",
-    "bootstrap": "tsx scripts/bootstrap-tenant.ts",
+    "bootstrap": "tsx --env-file=../../.env scripts/bootstrap-tenant.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },

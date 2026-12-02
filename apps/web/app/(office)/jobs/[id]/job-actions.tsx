@@ -1,15 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
+  createFollowOnJob,
   createInvoiceDraft,
   declineScope,
   issueInvoice,
   scheduleJob,
   transitionJob,
 } from "@/app/actions/dispatch";
-import { useRouter } from "next/navigation";
 
 const DISPATCHER_STEPS: Record<string, string[]> = {
   unscheduled: ["schedule"],
@@ -22,10 +22,14 @@ const DISPATCHER_STEPS: Record<string, string[]> = {
 export function JobActions({
   jobId,
   status,
+  customerId,
+  propertyId,
   technicianClerkUserId,
 }: {
   jobId: string;
   status: string;
+  customerId: string;
+  propertyId?: string | null;
   technicianClerkUserId: string;
 }) {
   const [pending, start] = useTransition();
@@ -33,13 +37,16 @@ export function JobActions({
   const steps = DISPATCHER_STEPS[status] ?? [];
 
   return (
-    <section style={{ marginTop: "1.5rem", display: "grid", gap: "0.75rem" }}>
-      <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>Actions</h2>
-      <ActionRow>
+    <section className="panel" style={{ marginTop: "var(--space-8)" }}>
+      <h2 className="panel-title">Next actions</h2>
+      <p className="panel-desc">Dispatcher transitions for this job. Idempotent on the API.</p>
+
+      <div className="btn-group" style={{ marginTop: "var(--space-4)" }}>
         {steps.map((t) => (
           <button
             key={t}
             type="button"
+            className={t === "cancel" ? "btn btn-secondary" : "btn btn-primary"}
             disabled={pending}
             onClick={() =>
               start(async () => {
@@ -55,11 +62,12 @@ export function JobActions({
             {label(t)}
           </button>
         ))}
-      </ActionRow>
+      </div>
 
       {status === "on_site" || status === "on_hold" ? (
         <form
-          style={{ display: "grid", gap: "0.35rem", maxWidth: 360 }}
+          className="form-grid"
+          style={{ marginTop: "var(--space-6)", maxWidth: 400 }}
           onSubmit={(e) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
@@ -73,38 +81,62 @@ export function JobActions({
             });
           }}
         >
-          <span style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>
+          <p className="panel-title" style={{ marginBottom: 0 }}>
             Decline additional scope
-          </span>
-          <input name="description" placeholder="Line description" required style={{ padding: "0.5rem" }} />
-          <input name="reason" placeholder="Reason" required style={{ padding: "0.5rem" }} />
-          <button type="submit" disabled={pending}>
+          </p>
+          <div className="field">
+            <label htmlFor="decline-desc">Line</label>
+            <input
+              id="decline-desc"
+              className="input"
+              name="description"
+              placeholder="What was declined"
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="decline-reason">Reason</label>
+            <input id="decline-reason" className="input" name="reason" placeholder="Why" required />
+          </div>
+          <button type="submit" className="btn btn-secondary" disabled={pending}>
             Record declined scope
           </button>
         </form>
       ) : null}
 
       {status === "completed" ? (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const inv = await createInvoiceDraft(jobId);
-              await issueInvoice(inv.id);
-              router.push(`/invoices/${inv.id}`);
-            })
-          }
-        >
-          Draft & issue invoice
-        </button>
+        <div style={{ marginTop: "var(--space-6)" }} className="btn-group">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const inv = await createInvoiceDraft(jobId);
+                await issueInvoice(inv.id);
+                router.push(`/invoices/${inv.id}`);
+              })
+            }
+          >
+            Draft & issue invoice
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const followId = await createFollowOnJob(jobId, customerId, propertyId);
+                router.push(`/jobs/${followId}`);
+              })
+            }
+          >
+            Open follow-on job
+          </button>
+        </div>
       ) : null}
     </section>
   );
-}
-
-function ActionRow({ children }: { children: ReactNode }) {
-  return <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>{children}</div>;
 }
 
 function label(t: string) {

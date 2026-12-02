@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { apiGet } from "@/lib/server-api";
+import { shortId } from "@/lib/display";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
 
 const tenantId = process.env.DEV_TENANT_ID;
 
@@ -7,7 +10,12 @@ type JobList = { items: { id: string; status: string }[] };
 
 export default async function MyJobsPage() {
   if (!tenantId) {
-    return <main style={{ padding: "2rem" }}>Set DEV_TENANT_ID in .env</main>;
+    return (
+      <>
+        <PageHeader title="My jobs" />
+        <p className="alert alert--error">Set DEV_TENANT_ID in .env</p>
+      </>
+    );
   }
 
   let jobs: JobList["items"] = [];
@@ -19,31 +27,26 @@ export default async function MyJobsPage() {
   }
 
   return (
-    <main style={{ padding: "2rem" }}>
-      <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>My jobs</h1>
-      <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-        Dev header: set DEV_CLERK_USER_ID to a technician membership.
-      </p>
-      <ul style={{ listStyle: "none", padding: 0, marginTop: "1rem" }}>
+    <>
+      <PageHeader
+        title="My jobs"
+        lead="Assigned work for the signed-in technician. Open a job to update status."
+      />
+      <ul className="job-cards">
         {jobs.map((job) => (
-          <li
-            key={job.id}
-            style={{
-              border: "1px solid var(--border)",
-              padding: "1rem",
-              marginBottom: "0.5rem",
-              minHeight: 44,
-            }}
-          >
-            <Link href={`/jobs/${job.id}`}>
-              {job.id.slice(0, 8)} — {job.status}
+          <li key={job.id} className="job-card">
+            <Link href={`/jobs/${job.id}?view=field`}>
+              <span className="mono">{shortId(job.id)}</span>
+              <StatusBadge status={job.status} />
             </Link>
           </li>
         ))}
       </ul>
       {jobs.length === 0 ? (
-        <p style={{ color: "var(--text-secondary)" }}>No assigned jobs.</p>
+        <p className="alert alert--muted" style={{ marginTop: "var(--space-4)" }}>
+          No assigned jobs.
+        </p>
       ) : null}
-    </main>
+    </>
   );
 }

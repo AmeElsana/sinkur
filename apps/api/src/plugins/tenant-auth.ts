@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
-import { staffMemberships } from "@sinkur/db";
+import { membershipRevocations, staffMemberships } from "@sinkur/db";
 import type { RequestAuth, StaffRole } from "../types/auth.js";
 import { resolveClerkUserId } from "../lib/resolve-clerk-user.js";
 
@@ -21,6 +21,24 @@ export async function registerTenantAuth(app: FastifyInstance, db: Db) {
       (request.headers["x-clerk-user-id"] as string | undefined) ??
       process.env.DEV_CLERK_USER_ID ??
       "user_bootstrap_admin";
+
+    const [revoked] = await db
+      .select()
+      .from(membershipRevocations)
+      .where(
+        and(
+          eq(membershipRevocations.tenantId, tenantId),
+          eq(membershipRevocations.subject, clerkUserId),
+        ),
+      )
+      .limit(1);
+
+    if (revoked) {
+      return reply.status(403).send({
+        error: "membership_revoked",
+        message: "Revocation log denies access despite recovered snapshot",
+      });
+    }
 
     const [membership] = await db
       .select()
@@ -46,4 +64,16 @@ export async function registerTenantAuth(app: FastifyInstance, db: Db) {
 
 export function requireDispatcher(auth: RequestAuth | undefined) {
   return auth?.role === "admin" || auth?.role === "dispatcher";
+}
+
+export function requireCollector(auth: RequestAuth | undefined) {
+  return (
+    auth?.role === "admin" ||
+    auth?.role === "dispatcher" ||
+    auth?.role === "technician"
+  );
+}
+
+export function requireAdmin(auth: RequestAuth | undefined) {
+  return auth?.role === "admin";
 }

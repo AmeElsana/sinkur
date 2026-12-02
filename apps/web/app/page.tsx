@@ -1,16 +1,42 @@
-import Link from "next/link";
+﻿import { apiGet } from "@/lib/server-api";
+import { Today, type Workspace } from "./today";
+import "./today.css";
 
-export default function HomePage() {
-  return (
-    <main style={{ padding: "2rem", maxWidth: 480 }}>
-      <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Sinkur</h1>
-      <p style={{ marginTop: "0.5rem", color: "var(--text-secondary)" }}>
-        Phase 0 scaffold. Office queue and field routes ship in Phase 1.
-      </p>
-      <nav style={{ marginTop: "1.5rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-        <Link href="/queue">Queue (stub)</Link>
-        <Link href="/my-jobs">My jobs (stub)</Link>
-      </nav>
-    </main>
-  );
+export const dynamic = "force-dynamic";
+
+async function writeBriefing(count: number) {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key || !count) return null;
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(3500),
+      body: JSON.stringify({
+        model: process.env.SINKUR_BRIEFING_MODEL || "gpt-4o-mini",
+        messages: [{ role: "user", content: `Write one concise dispatcher briefing sentence about this fact: ${count} open service jobs await scheduling. Mention the count. Do not infer urgency, dates, capacity, or other facts.` }],
+      }),
+    });
+    if (!response.ok) return null;
+    const result = await response.json();
+    const text = result.choices?.[0]?.message?.content;
+    return typeof text === "string" && text.trim() ? text.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage() {
+  let workspace: Workspace | null = null;
+  const tenant = process.env.DEV_TENANT_ID;
+  if (tenant) {
+    try {
+      workspace = await apiGet<Workspace>(`/v1/tenants/${tenant}/today`);
+    } catch {
+      // The calendar remains navigable while dispatch is offline.
+    }
+  }
+  const briefing = await writeBriefing(workspace?.followups.length ?? 0);
+  return <Today workspace={workspace} briefing={briefing}
+    technician={process.env.DEV_TECHNICIAN_CLERK_USER_ID ?? "tech_pilot_1"} />;
 }

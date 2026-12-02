@@ -41,4 +41,8 @@ Append rows as tests run (see [38](38-closure-test-plan.md) §4):
 
 | ID | Environment | Actor | Result | Evidence ref | Review date | Status |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 1 | local pilot 2026-12-02 | engineering | Pass | apps/api/test/integration/closure-finding-1.test.ts | 2026-12-02 | Closed |
+| 2 | local pilot 2026-12-02 | engineering | Pass | apps/api/test/integration/closure-finding-2.test.ts | 2026-12-02 | Closed |
+| 3 | local pilot 2026-12-02 | engineering | Pass | apps/api/test/integration/scenario2-billing.test.ts | 2026-12-02 | Closed |
+| 7 | local pilot 2026-12-02 | engineering | Pass | apps/api/test/integration/closure-finding-7.test.ts | 2026-12-02 | Closed |
+| 17 | local pilot 2026-12-02 | engineering | Pass | scenario2-billing (409 second draft) | 2026-12-02 | Closed |

@@ -6,3 +6,4 @@ export * from "./idempotency.js";
 export * from "./scope.js";
 export * from "./estimate.js";
 export * from "./invoice.js";
+export * from "./payment.js";

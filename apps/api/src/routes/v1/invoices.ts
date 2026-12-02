@@ -1,17 +1,96 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, lt, or } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
-import { invoiceLines, invoices, jobScopeLines, jobs } from "@sinkur/db";
+import { invoiceLines, invoices, jobAssignments, jobScopeLines, jobs } from "@sinkur/db";
 import { requireDispatcher } from "../../plugins/tenant-auth.js";
+import type { RequestAuth } from "../../types/auth.js";
 import { recordTimeline } from "../../lib/timeline.js";
 import { withIdempotency } from "../../lib/idempotency.js";
+import { encodeTimeIdCursor, parseLimit, parseTimeIdCursor } from "../../lib/pagination.js";
 
 interface DraftBody {
   jobId: string;
   lines?: { description: string; amountCents: number }[];
 }
 
+async function authorizeJobInvoiceRead(
+  db: Db,
+  auth: RequestAuth,
+  tenantId: string,
+  jobId: string,
+) {
+  if (requireDispatcher(auth)) return true;
+  if (auth.role !== "technician") return false;
+  const [assignment] = await db
+    .select()
+    .from(jobAssignments)
+    .where(
+      and(
+        eq(jobAssignments.tenantId, tenantId),
+        eq(jobAssignments.jobId, jobId),
+        eq(jobAssignments.technicianClerkUserId, auth.clerkUserId),
+        eq(jobAssignments.active, true),
+      ),
+    )
+    .limit(1);
+  return Boolean(assignment);
+}
+
 export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
+  app.get<{
+    Params: { tenantId: string };
+    Querystring: { status?: string; cursor?: string; limit?: string };
+  }>("/v1/tenants/:tenantId/invoices", async (request, reply) => {
+    if (!requireDispatcher(request.auth)) {
+      return reply.status(403).send({ error: "forbidden" });
+    }
+    const { tenantId } = request.params;
+    const limit = parseLimit(request.query.limit);
+    const statusFilter = request.query.status?.trim();
+    const cursor = parseTimeIdCursor(request.query.cursor);
+
+    const conditions = [eq(invoices.tenantId, tenantId)];
+    if (statusFilter) conditions.push(eq(invoices.status, statusFilter));
+    if (cursor) {
+      conditions.push(
+        or(
+          lt(invoices.createdAt, cursor.at),
+          and(eq(invoices.createdAt, cursor.at), lt(invoices.id, cursor.id)),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select({
+        id: invoices.id,
+        status: invoices.status,
+        jobId: invoices.jobId,
+        customerId: invoices.customerId,
+        createdAt: invoices.createdAt,
+      })
+      .from(invoices)
+      .where(and(...conditions))
+      .orderBy(desc(invoices.createdAt), desc(invoices.id))
+      .limit(limit + 1);
+
+    const page = rows.slice(0, limit);
+    const nextCursor =
+      rows.length > limit
+        ? encodeTimeIdCursor(page[page.length - 1]!.createdAt, page[page.length - 1]!.id)
+        : null;
+
+    return {
+      items: page.map((r) => ({
+        id: r.id,
+        status: r.status,
+        jobId: r.jobId,
+        customerId: r.customerId,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      nextCursor,
+    };
+  });
+
   app.post<{ Params: { tenantId: string }; Body: DraftBody }>(
     "/v1/tenants/:tenantId/invoices/draft",
     async (request, reply) => {
@@ -157,12 +236,32 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
     },
   );
 
+  app.get<{ Params: { tenantId: string; jobId: string } }>(
+    "/v1/tenants/:tenantId/jobs/:jobId/invoices",
+    async (request, reply) => {
+      const auth = request.auth;
+      if (!auth) return reply.status(403).send({ error: "forbidden" });
+      const { tenantId, jobId } = request.params;
+      if (!(await authorizeJobInvoiceRead(db, auth, tenantId, jobId))) {
+        return reply.status(403).send({ error: "forbidden" });
+      }
+      const rows = await db
+        .select({
+          id: invoices.id,
+          status: invoices.status,
+          jobId: invoices.jobId,
+        })
+        .from(invoices)
+        .where(and(eq(invoices.tenantId, tenantId), eq(invoices.jobId, jobId)));
+      return { items: rows };
+    },
+  );
+
   app.get<{ Params: { tenantId: string; invoiceId: string } }>(
     "/v1/tenants/:tenantId/invoices/:invoiceId",
     async (request, reply) => {
-      if (!requireDispatcher(request.auth)) {
-        return reply.status(403).send({ error: "forbidden" });
-      }
+      const auth = request.auth;
+      if (!auth) return reply.status(403).send({ error: "forbidden" });
       const { tenantId, invoiceId } = request.params;
       const [invoice] = await db
         .select()
@@ -170,6 +269,9 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
         .where(and(eq(invoices.tenantId, tenantId), eq(invoices.id, invoiceId)))
         .limit(1);
       if (!invoice) return reply.status(404).send({ error: "not_found" });
+      if (!(await authorizeJobInvoiceRead(db, auth, tenantId, invoice.jobId))) {
+        return reply.status(403).send({ error: "forbidden" });
+      }
       const lines = await db
         .select()
         .from(invoiceLines)

@@ -9,6 +9,7 @@ EGM artifact directory: `.dev/docs`
 3. **UI:** [docs/02-product-design-manifesto.md](docs/02-product-design-manifesto.md), [docs/20-design-system-spec.md](docs/20-design-system-spec.md), [docs/designs/sinkur-ui-figma.md](docs/designs/sinkur-ui-figma.md). No gradient dashboards, default purple shadcn theme, or card-grid home.
 4. **Lifecycles win** over convenience; see [docs/35-acceptance-criteria-master.md](docs/35-acceptance-criteria-master.md).
 5. **Drift:** If code diverges from design, update the design doc in the same change set.
+6. **Smoke:** After technical implementation touching web or API routes, extend integration tests and Playwright `@smoke` ([playwright-smoke-v1.md](docs/designs/playwright-smoke-v1.md)); run `pnpm test:smoke` with API and web up.
 
 ## Workflow
 

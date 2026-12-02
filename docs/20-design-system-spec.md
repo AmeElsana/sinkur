@@ -1,4 +1,4 @@
-# Design System Specification
+﻿# Design System Specification
 
 ## 1. Purpose
 
@@ -42,3 +42,10 @@ Render only authorized actions and fields. Server enforces each action. Hide sen
 1. A dispatcher identifies which of two properties needs a visit using keyboard alone.
 2. A technician distinguishes pending collection from confirmed receipt without color.
 3. At enlarged text size the primary field action and its feedback remain accessible without clipping.
+
+## Today home
+
+The office home opens with a local-date heading, new-call shortcut, and dispatch briefing. The week selector and workload chart share one agenda selection. Workload measures scheduled visits. Customer follow-ups list unscheduled jobs oldest first and support scheduling with the pilot technician. The server can generate briefings from aggregate counts when OPENAI_API_KEY is configured, with SINKUR_BRIEFING_MODEL as an optional override. Without a generated briefing, show the factual dispatch summary. Keep unavailable data distinct from a connected, empty calendar.
+The board displays an interactive street map alongside the agenda. Pins cover all open jobs across dates, including unscheduled and on-hold work. Shared sites group jobs in one detail panel. Location lookup failures and missing sites link to the relevant job. The map uses US Census geocoding and MapLibre with the OpenFreeMap Positron vector basemap. Customer-name markers identify service locations, shared sites display job counts, and selecting a site centers it and opens a bottom detail sheet.
+
+

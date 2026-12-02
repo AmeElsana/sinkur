@@ -8,27 +8,33 @@ export function NewCallForm() {
 
   return (
     <form
-      action={(fd) => start(() => createCustomerAndJob(fd))}
-      style={{
-        marginTop: "1.5rem",
-        border: "1px solid var(--border)",
-        padding: "1rem",
-        display: "grid",
-        gap: "0.5rem",
-        maxWidth: 420,
-      }}
+      id="new-call"
+      className="panel form-grid"
+      action={(fd) => start(() => void createCustomerAndJob(fd))}
     >
-      <strong>New emergency call</strong>
-      <input name="name" placeholder="Customer name" required style={{ padding: "0.5rem" }} />
-      <input name="line1" placeholder="Street address" required style={{ padding: "0.5rem" }} />
-      <input name="city" placeholder="City" required style={{ padding: "0.5rem" }} />
-      <input name="state" placeholder="State" required style={{ padding: "0.5rem" }} />
-      <input name="postal" placeholder="ZIP" required style={{ padding: "0.5rem" }} />
-      <button
-        type="submit"
-        disabled={pending}
-        style={{ padding: "0.625rem", marginTop: "0.25rem", fontWeight: 600 }}
-      >
+      <p className="panel-title">New emergency call</p>
+      <p className="panel-desc">Creates customer, property, and an unscheduled service job.</p>
+      <div className="field">
+        <label htmlFor="emergency-name">Customer</label>
+        <input id="emergency-name" className="input" name="name" placeholder="Name" required />
+      </div>
+      <div className="field">
+        <label htmlFor="emergency-line1">Street</label>
+        <input id="emergency-line1" className="input" name="line1" placeholder="Address" required />
+      </div>
+      <div className="field">
+        <label htmlFor="emergency-city">City</label>
+        <input id="emergency-city" className="input" name="city" placeholder="City" required />
+      </div>
+      <div className="field">
+        <label htmlFor="emergency-state">State</label>
+        <input id="emergency-state" className="input" name="state" placeholder="ST" required />
+      </div>
+      <div className="field">
+        <label htmlFor="emergency-postal">ZIP</label>
+        <input id="emergency-postal" className="input" name="postal" placeholder="Postal" required />
+      </div>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? "Creating…" : "Open job"}
       </button>
     </form>

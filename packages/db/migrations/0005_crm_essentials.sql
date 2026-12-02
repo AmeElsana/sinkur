@@ -1,0 +1,2 @@
+ALTER TABLE "estimates" ADD COLUMN IF NOT EXISTS "linked_job_id" uuid;
+ALTER TABLE "estimates" ADD CONSTRAINT "estimates_linked_job_id_jobs_id_fk" FOREIGN KEY ("linked_job_id") REFERENCES "public"."jobs"("id") ON DELETE set null ON UPDATE no action;

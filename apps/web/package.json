@@ -7,14 +7,17 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "echo 'web: e2e phase 2+'"
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
+    "maplibre-gl": "5",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.49.1",
     "@types/node": "^22.10.1",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",
