@@ -17,10 +17,10 @@ async function authorizeJobInvoiceRead(
   db: Db,
   auth: RequestAuth,
   tenantId: string,
-  jobId: string,
+  jobId: string | null,
 ) {
   if (requireDispatcher(auth)) return true;
-  if (auth.role !== "technician") return false;
+  if (auth.role !== "technician" || !jobId) return false;
   const [assignment] = await db
     .select()
     .from(jobAssignments)
@@ -67,6 +67,8 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
         jobId: invoices.jobId,
         customerId: invoices.customerId,
         createdAt: invoices.createdAt,
+        legacyInvoiceRef: invoices.legacyInvoiceRef,
+        currency: invoices.currency,
       })
       .from(invoices)
       .where(and(...conditions))
@@ -86,6 +88,7 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
         jobId: r.jobId,
         customerId: r.customerId,
         createdAt: r.createdAt.toISOString(),
+        legacyInvoiceRef:r.legacyInvoiceRef,currency:r.currency,
       })),
       nextCursor,
     };
@@ -117,6 +120,7 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
             .where(and(eq(jobs.tenantId, tenantId), eq(jobs.id, jobId)))
             .limit(1);
           if (!job) return { status: 404, body: { error: "job_not_found" } as object };
+          if(job.legacyHistorical)return {status:409,body:{error:"historical_job",message:"Import the existing invoice rather than creating a new bill for historical work."}};
           if (job.status !== "completed") {
             return { status: 409, body: { error: "job_not_completed" } as object };
           }
@@ -224,8 +228,8 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
 
         await recordTimeline(db, {
           tenantId,
-          aggregateType: "job",
-          aggregateId: invoice.jobId,
+          aggregateType: invoice.jobId?"job":"customer",
+          aggregateId: invoice.jobId??invoice.customerId,
           eventType: "invoice_issued",
           actorSubject: auth.clerkUserId,
           payload: { invoiceId },

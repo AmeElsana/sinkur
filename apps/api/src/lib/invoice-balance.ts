@@ -22,7 +22,8 @@ export async function invoicePaidCents(db: Db, tenantId: string, invoiceId: stri
         eq(payments.status, "succeeded"),
       ),
     );
-  return rows.reduce((n, p) => n + p.amountCents, 0);
+  const [invoice]=await db.select({openingPaidCents:invoices.openingPaidCents}).from(invoices).where(and(eq(invoices.tenantId,tenantId),eq(invoices.id,invoiceId)));
+  return (invoice?.openingPaidCents??0)+rows.reduce((n, p) => n + p.amountCents, 0);
 }
 
 export async function refreshInvoicePaymentStatus(
@@ -56,8 +57,8 @@ export async function refreshInvoicePaymentStatus(
 
   await recordTimeline(db, {
     tenantId,
-    aggregateType: "job",
-    aggregateId: invoice.jobId,
+    aggregateType: invoice.jobId?"job":"customer",
+    aggregateId: invoice.jobId??invoice.customerId,
     eventType: nextStatus === "paid" ? "invoice_paid" : "invoice_partially_paid",
     actorSubject,
     payload: { invoiceId, paidCents: paid, totalCents: total },

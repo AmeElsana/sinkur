@@ -31,7 +31,7 @@ export async function registerEmailWorkspace(app:FastifyInstance,db:Db){
    for(const f of files){try{const result=await insert(req.params.tenantId,f.name,Buffer.from(f.data,"base64"));added+=result.added;duplicates+=result.duplicates;}catch{errors.push({name:f.name,message:"Could not read document."});}}
    return {added,duplicates,errors};
  });
- app.post<{Params:Params;Body:{host?:string;port?:number;user?:string;password?:string;mailbox?:string}}>(root+"/sync",async(req,reply)=>{
+ app.post<{Params:Params;Body:{host?:string;port?:number;user?:string;password?:string;mailbox?:string;before?:string;limit?:number}}>(root+"/sync",async(req,reply)=>{
    if(!requireDispatcher(req.auth)) return reply.code(403).send({error:"forbidden"});
    const manual=req.body?.host!==undefined;
    if(manual&&process.env.SINKUR_FIRST_RUN_WIZARD!=="1")return reply.code(403).send({error:"local_setup_only"});
@@ -41,6 +41,8 @@ export async function registerEmailWorkspace(app:FastifyInstance,db:Db){
    const port=manual?Number(req.body.port??993):Number(process.env.SINKUR_IMAP_PORT??993);
    const mailbox=manual?req.body.mailbox??"INBOX":process.env.SINKUR_IMAP_MAILBOX??"INBOX";
    if(!host||!user||!pass||typeof host!=="string"||!/^([a-z0-9-]+\.)+[a-z]{2,63}$/i.test(host)||typeof user!=="string"||typeof pass!=="string"||user.length>320||pass.length>512||port!==993||typeof mailbox!=="string"||mailbox.length>200) return reply.code(409).send({error:"imap_not_configured",message:"Enter a valid IMAP hostname, username and app password. TLS port 993 is required."});
+   const requestedLimit=Number(req.body?.limit??50);const before=req.body?.before;
+   if(![50,100,250].includes(requestedLimit)||before!==undefined&&(typeof before!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(before)||!Number.isFinite(Date.parse(before))))return reply.code(400).send({error:"invalid_scan_window"});
    const client=new ImapFlow({host,port,secure:true,auth:{user,pass},logger:false,connectionTimeout:15000,socketTimeout:30000});
    let added=0,duplicates=0,skipped=0;
    try{
@@ -49,7 +51,8 @@ export async function registerEmailWorkspace(app:FastifyInstance,db:Db){
      try{
        const total=client.mailbox ? client.mailbox.exists : 0;
        if(total>0) {
-       const candidates=await client.fetchAll(`${Math.max(1,total-49)}:${total}`,{size:true,uid:true});
+       const uids=before?await client.search({before:new Date(before)},{uid:true}):null;
+       const candidates=Array.isArray(uids)?(uids.length?await client.fetchAll(uids.slice(-requestedLimit),{size:true,uid:true},{uid:true}):[]):await client.fetchAll(`${Math.max(1,total-requestedLimit+1)}:${total}`,{size:true,uid:true});
        for(const candidate of candidates){
          if(candidate.size===undefined||candidate.size>maxFile){skipped++;continue;}
          const message=await client.fetchOne(String(candidate.uid),{source:true,uid:true},{uid:true});
@@ -109,7 +112,7 @@ export async function registerEmailWorkspace(app:FastifyInstance,db:Db){
    const str=(x:unknown,max:number)=>x===null||x===""?null:typeof x==="string"&&x.trim().length<=max?x.trim():undefined;
    const kind=b.kind as typeof kinds[number], ref=str(b.orderRef,80), vendor=str(b.vendor,180), currency=str(b.currency,3), progress=b.progress as typeof statuses[number]|null;
    const amount=b.amountCents;
-   if(!kinds.includes(kind)||kind==="unknown"||ref===undefined||vendor===undefined||currency===undefined||!(progress===null||statuses.includes(progress))||!(amount===null||(typeof amount==="number"&&Number.isInteger(amount)&&amount>=0&&amount<=2147483647))||currency!==null&&!/^[A-Z]{3}$/.test(currency)||kind==="receipt"&&(amount===null||!currency)||kind!=="receipt"&&!ref)
+   if(!kinds.includes(kind)||kind==="invoice"||kind==="unknown"||ref===undefined||vendor===undefined||currency===undefined||!(progress===null||statuses.includes(progress))||!(amount===null||(typeof amount==="number"&&Number.isInteger(amount)&&amount>=0&&amount<=2147483647))||currency!==null&&!/^[A-Z]{3}$/.test(currency)||kind==="receipt"&&(amount===null||!currency)||kind!=="receipt"&&!ref)
      return reply.code(400).send({error:"invalid_review",message:"Provide a valid reference for work orders/updates and amount + currency for receipts."});
    const rows=await db.update(emailDocuments).set({kind,orderRef:ref?.toUpperCase().replace(/\s+/g,"-")??null,vendor,amountCents:kind==="receipt"?amount as number:null,currency:kind==="receipt"?currency:null,progress:kind==="receipt"?null:progress,reviewedAt:new Date(),reviewedBy:req.auth!.clerkUserId}).where(and(eq(emailDocuments.tenantId,req.params.tenantId),eq(emailDocuments.id,req.params.id))).returning();
    if(!rows.length)return reply.code(404).send({error:"not_found"});

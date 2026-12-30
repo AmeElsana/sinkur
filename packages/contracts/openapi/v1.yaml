@@ -347,6 +347,51 @@ paths:
         "200":
           description: Completed setup.
 
+  /v1/tenants/{tenantId}/email-workspace/history:
+    get:
+      operationId: emailHistoryOptions
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200":
+          description: Tenant customer and job options for admin migration review.
+  /v1/tenants/{tenantId}/email-workspace/history/publish:
+    post:
+      operationId: publishEmailHistory
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentId, customerId, kind, reference, eventDate, status]
+              properties:
+                documentId: { type: string, format: uuid }
+                customerId: { type: string, format: uuid }
+                kind: { enum: [job, invoice] }
+                reference: { type: string }
+                eventDate: { type: [string, "null"] }
+                status: { enum: [unscheduled, completed, canceled, opening, void] }
+                description: { type: string }
+                totalCents: { type: integer, minimum: 1 }
+                balanceDueCents: { type: integer, minimum: 0 }
+                currency: { enum: [USD] }
+                orderRef: { type: [string, "null"] }
+                jobId: { type: [string, "null"] }
+      responses:
+        "200":
+          description: Linked previously published reference.
+        "201":
+          description: Historical native record published.
+        "400":
+          description: Invalid or incomplete confirmed historical facts.
+        "403":
+          description: Admin membership required.
+        "409":
+          description: Conflicting source or reference; existing record unchanged.
+
 components:
   parameters:
     tenantId:

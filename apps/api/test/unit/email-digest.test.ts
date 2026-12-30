@@ -19,3 +19,14 @@ describe("email digestion",()=>{
  });
  it("flags unsupported attachments",async()=>{expect((await digestFile("receipt.png",Buffer.from("invalid")))[0]!.warning).toMatch(/Unsupported/);});
 });
+
+describe("invoice extraction",()=>{
+ it("extracts invoice total separately from prior payment and balance",()=>{
+  const doc=extract({...source,subject:"Invoice: INV-55",text:"Invoice: INV-55\nWork order: WO-12\nInvoice date: 2025-12-02\nInvoice total: USD 750.00\nAmount paid: USD 150.00\nBalance due: USD 600.00"});
+  expect(doc).toMatchObject({kind:"invoice",invoiceRef:"INV-55",orderRef:"WO-12",amountCents:75000,balanceDueCents:60000,currency:"USD"});
+ });
+ it("does not invent an unknown balance or confuse a receipt with an invoice",()=>{
+  expect(extract({...source,subject:"Invoice: INV-123",text:"Invoice total: USD 50.00"}).balanceDueCents).toBeNull();
+  expect(extract({...source,subject:"Receipt for Invoice: INV-123",text:"Receipt\nTotal: USD 12.00"}).kind).toBe("receipt");
+ });
+});

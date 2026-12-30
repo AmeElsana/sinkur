@@ -5,11 +5,6 @@ import { membershipRevocations, staffMemberships } from "@sinkur/db";
 import type { RequestAuth, StaffRole } from "../types/auth.js";
 import { resolveClerkUserId } from "../lib/resolve-clerk-user.js";
 
-function parseRole(raw: string | undefined): StaffRole | null {
-  if (raw === "admin" || raw === "dispatcher" || raw === "technician") return raw;
-  return null;
-}
-
 export async function registerTenantAuth(app: FastifyInstance, db: Db) {
   app.addHook("preHandler", async (request, reply) => {
     const tenantId = (request.params as { tenantId?: string }).tenantId;
@@ -55,8 +50,7 @@ export async function registerTenantAuth(app: FastifyInstance, db: Db) {
       return reply.status(403).send({ error: "forbidden", message: "No tenant membership" });
     }
 
-    const headerRole = parseRole(request.headers["x-role"] as string | undefined);
-    const role = headerRole ?? (membership.role as StaffRole);
+    const role = membership.role as StaffRole;
 
     request.auth = { tenantId, clerkUserId, role } satisfies RequestAuth;
   });

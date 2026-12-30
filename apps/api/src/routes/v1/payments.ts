@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import {
   invoiceLines,
@@ -62,12 +62,12 @@ async function canCollectOnInvoice(
   db: Db,
   auth: RequestAuth,
   tenantId: string,
-  invoice: { jobId: string },
+  invoice: { jobId: string | null },
   method: "cash" | "card",
 ) {
   if (method === "card") return requireDispatcher(auth);
   if (requireDispatcher(auth)) return true;
-  if (auth.role !== "technician") return false;
+  if (auth.role !== "technician" || !invoice.jobId) return false;
   return technicianAssignedToJob(db, tenantId, invoice.jobId, auth.clerkUserId);
 }
 
@@ -76,7 +76,7 @@ async function invoiceBalanceCents(db: Db, tenantId: string, invoiceId: string) 
     .select({ amountCents: invoiceLines.amountCents })
     .from(invoiceLines)
     .where(and(eq(invoiceLines.tenantId, tenantId), eq(invoiceLines.invoiceId, invoiceId)));
-  return lines.reduce((n, l) => n + l.amountCents, 0);
+  return Math.max(0, lines.reduce((n, l) => n + l.amountCents, 0)-await invoicePaidCents(db,tenantId,invoiceId));
 }
 
 export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
@@ -105,7 +105,8 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
         items: rows,
         totalCents,
         paidCents,
-        balanceDueCents: Math.max(0, totalCents - paidCents),
+        balanceDueCents: invoice.status==="void"?0:Math.max(0, totalCents - paidCents),
+        openingPaidCents:invoice.openingPaidCents,
       };
     },
   );
@@ -172,6 +173,8 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
           };
         }
 
+        const due=await invoiceBalanceCents(db,tenantId,body.invoiceId);
+        if(body.amountCents!==undefined&&(!Number.isInteger(body.amountCents)||body.amountCents<=0||body.amountCents>due)||due<=0)return {status:409,body:{error:"invalid_collection_amount",message:"Payment must be positive and not exceed current balance."}};
         if (body.method === "card") {
           const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
           if (!stripeKey) {
@@ -200,10 +203,12 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
 
         const receipt = body.receiptReference!.trim();
 
-        const amountCents =
-          body.amountCents ?? (await invoiceBalanceCents(db, tenantId, body.invoiceId));
-
         return await db.transaction(async (tx) => {
+          await tx.execute(sql`select id from invoices where tenant_id=${tenantId} and id=${body.invoiceId} for update`);
+          const [current]=await tx.select({status:invoices.status}).from(invoices).where(and(eq(invoices.tenantId,tenantId),eq(invoices.id,body.invoiceId)));
+          const remaining=await invoiceBalanceCents(tx as unknown as Db,tenantId,body.invoiceId);
+          const amountCents=body.amountCents??remaining;
+          if(!current||!["issued","partially_paid"].includes(current.status)||!Number.isInteger(amountCents)||amountCents<=0||amountCents>remaining)return {status:409,body:{error:"invalid_collection_amount",message:"Payment exceeds current collectible balance."}};
           const [payment] = await tx
             .insert(payments)
             .values({
@@ -226,8 +231,8 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
 
           await recordTimeline(tx as unknown as Db, {
             tenantId,
-            aggregateType: "job",
-            aggregateId: invoice.jobId,
+            aggregateType: invoice.jobId?"job":"customer",
+            aggregateId: invoice.jobId??invoice.customerId,
             eventType: "payment_recorded",
             actorSubject: auth.clerkUserId,
             payload: { paymentId: payment!.id, method: "cash", amountCents },
@@ -314,8 +319,8 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
 
         await recordTimeline(tx as unknown as Db, {
           tenantId,
-          aggregateType: "job",
-          aggregateId: invoice.jobId,
+          aggregateType: invoice.jobId?"job":"customer",
+          aggregateId: invoice.jobId??invoice.customerId,
           eventType: "payment_reconciled",
           actorSubject: auth.clerkUserId,
           payload: { paymentId: payment!.id, processorReference },

@@ -16,6 +16,10 @@ export const jobs = pgTable("jobs", {
   status: text("status").notNull(),
   type: text("type").notNull(),
   predecessorJobId: uuid("predecessor_job_id"),
+  legacyWorkOrderRef: text("legacy_work_order_ref"),
+  legacyServiceDate: timestamp("legacy_service_date", { withTimezone: true }),
+  legacyDescription: text("legacy_description"),
+  legacyHistorical: boolean("legacy_historical").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

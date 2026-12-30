@@ -15,6 +15,7 @@ type Job = {
   customerId: string;
   propertyId?: string | null;
   type: string;
+  legacyWorkOrderRef?:string|null;legacyServiceDate?:string|null;legacyDescription?:string|null;legacyHistorical?:boolean;
 };
 type Timeline = { items: { type: string; at: string; payload?: Record<string, unknown> }[] };
 
@@ -61,7 +62,7 @@ export default async function JobPage({
         {fieldView ? "← Back to my jobs" : "← Back to queue"}
       </Link>
       <PageHeader
-        title={job ? `Job ${shortId(job.id)}` : "Job"}
+        title={job ? `Job ${job.legacyWorkOrderRef??shortId(job.id)}` : "Job"}
         eyebrow={job ? job.type.replaceAll("_", " ") : undefined}
       />
       {error ? <p className="alert alert--error">{error}</p> : null}
@@ -73,6 +74,9 @@ export default async function JobPage({
               <StatusBadge status={job.status} />
             </dd>
           </div>
+          {job.legacyWorkOrderRef&&<div><dt>Imported work order</dt><dd>{job.legacyWorkOrderRef}</dd></div>}
+          {job.legacyServiceDate&&<div><dt>Service date</dt><dd>{job.legacyServiceDate.slice(0,10)}</dd></div>}
+          {job.legacyDescription&&<div><dt>Work description</dt><dd>{job.legacyDescription}</dd></div>}
           <div>
             <dt>Type</dt>
             <dd style={{ textTransform: "capitalize" }}>{job.type.replaceAll("_", " ")}</dd>
@@ -120,7 +124,8 @@ export default async function JobPage({
           }
         />
       ) : null}
-      {job && !fieldView ? (
+      {job?.legacyHistorical&&<p className="alert alert--muted">Imported historical record. No new invoice or scheduling action is generated from this record.</p>}
+      {job && !job.legacyHistorical && !fieldView ? (
         <JobActions
           jobId={job.id}
           status={job.status}

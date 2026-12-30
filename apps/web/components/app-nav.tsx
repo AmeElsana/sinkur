@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const OFFICE_PREFIXES = ["/queue", "/jobs", "/customers", "/invoices"];
+const OFFICE_PREFIXES = ["/queue"];
 
 function NavLink({
   href,
@@ -36,6 +36,7 @@ export function AppNav() {
       Dispatch queue
     </NavLink>
     <NavLink href="/customers">Customers</NavLink>
+    <NavLink href="/jobs">Jobs</NavLink>
     <NavLink href="/invoices">Invoices</NavLink>
     <NavLink href="/email-workspace">Project inbox</NavLink>
     <div className="app-nav-label">Field</div>

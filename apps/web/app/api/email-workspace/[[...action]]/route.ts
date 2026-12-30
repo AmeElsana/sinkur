@@ -5,7 +5,7 @@ async function forward(request:Request,ctx:Context){
   const {action=[]}=await ctx.params;
   const tenant=process.env.DEV_TENANT_ID;
   if(!tenant)return Response.json({error:"tenant_not_configured"},{status:503});
-  if(request.method==="POST"&&action.length===1&&["import","sync","clients","complete-setup"].includes(action[0]!)||request.method==="PATCH"&&action.length===2&&action[0]==="documents"&&/^[0-9a-f-]{36}$/i.test(action[1]!)){
+  if(request.method==="POST"&&action.length===1&&["import","sync","clients","complete-setup"].includes(action[0]!)||request.method==="POST"&&action.length===2&&action[0]==="history"&&action[1]==="publish"||request.method==="PATCH"&&action.length===2&&action[0]==="documents"&&/^[0-9a-f-]{36}$/i.test(action[1]!)){
     // Only the local same-origin workspace UI may mutate via this proxy.
     const origin=request.headers.get("origin");
     if(origin&&new URL(origin).host!==request.headers.get("host"))return Response.json({error:"origin_mismatch"},{status:403});

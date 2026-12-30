@@ -1,0 +1,6 @@
+Work order: WO-1025
+Customer: Jamie Example
+Customer email: jamie@example.invalid
+Service date: 2025-02-03
+Description: Replaced a valve (synthetic example)
+Status: Completed

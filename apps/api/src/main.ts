@@ -7,6 +7,7 @@ import { registerCustomerRoutes } from "./routes/v1/customers.js";
 import { registerJobRoutes } from "./routes/v1/jobs.js";
 import { registerTodayRoutes } from "./routes/v1/today.js";
 import { registerEmailWorkspace } from "./routes/v1/email-workspace.js";
+import { registerEmailHistory } from "./routes/v1/email-history.js";
 import { registerInvoiceRoutes } from "./routes/v1/invoices.js";
 import { registerEstimateRoutes } from "./routes/v1/estimates.js";
 import { registerMembershipRoutes } from "./routes/v1/memberships.js";
@@ -35,6 +36,7 @@ async function buildServer() {
   await registerJobRoutes(app, db);
   await registerTodayRoutes(app, db);
   await registerEmailWorkspace(app, db);
+  await registerEmailHistory(app, db);
   await registerInvoiceRoutes(app, db);
   await registerEstimateRoutes(app, db);
   await registerMembershipRoutes(app, db);

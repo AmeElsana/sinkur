@@ -8,11 +8,11 @@ import { CursorPager } from "@/components/cursor-pager";
 const tenantId = process.env.DEV_TENANT_ID;
 
 type InvoiceList = {
-  items: { id: string; status: string; jobId: string; customerId: string }[];
+  items: { id: string; status: string; jobId: string|null; customerId: string;legacyInvoiceRef?:string|null }[];
   nextCursor?: string | null;
 };
 
-const STATUSES = ["", "draft", "issued", "partially_paid", "paid"] as const;
+const STATUSES = ["", "draft", "issued", "partially_paid", "paid","void"] as const;
 
 export default async function InvoicesPage({
   searchParams,
@@ -43,7 +43,7 @@ export default async function InvoicesPage({
 
   return (
     <>
-      <PageHeader title="Invoices" lead="All invoices by status." />
+      <PageHeader title="Invoices" lead="All invoices by status, including imported opening invoices." />
       <div className="btn-group" style={{ marginBottom: "var(--space-6)" }}>
         {STATUSES.map((s) => (
           <Link
@@ -69,16 +69,14 @@ export default async function InvoicesPage({
             <tr key={inv.id}>
               <td>
                 <Link href={`/invoices/${inv.id}`} className="mono">
-                  {shortId(inv.id)}
+                  {inv.legacyInvoiceRef??shortId(inv.id)}
                 </Link>
               </td>
               <td>
                 <StatusBadge status={inv.status} />
               </td>
               <td>
-                <Link href={`/jobs/${inv.jobId}`} className="mono">
-                  {shortId(inv.jobId)}
-                </Link>
+                {inv.jobId?<Link href={`/jobs/${inv.jobId}`} className="mono">{shortId(inv.jobId)}</Link>:<span>Opening balance</span>}
               </td>
               <td>
                 <Link href={`/customers/${inv.customerId}`} className="mono">

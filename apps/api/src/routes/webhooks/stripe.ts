@@ -89,8 +89,8 @@ export async function registerStripeWebhook(app: FastifyInstance, db: Db) {
             if (invoice) {
               await recordTimeline(tx as unknown as Db, {
                 tenantId,
-                aggregateType: "job",
-                aggregateId: invoice.jobId,
+                aggregateType: invoice.jobId?"job":"customer",
+                aggregateId: invoice.jobId??invoice.customerId,
                 eventType: "payment_recorded",
                 actorSubject: "stripe_webhook",
                 payload: { paymentId: payment!.id, processorReference: intent.id },

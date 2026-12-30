@@ -189,6 +189,7 @@ export async function registerJobRoutes(app: FastifyInstance, db: Db) {
           status: j.status,
           customerId: j.customerId,
           updatedAt: j.updatedAt.toISOString(),
+          legacyWorkOrderRef:j.legacyWorkOrderRef,legacyServiceDate:j.legacyServiceDate,legacyHistorical:j.legacyHistorical,legacyDescription:j.legacyDescription,
         })),
         nextCursor,
       };

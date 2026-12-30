@@ -1,12 +1,11 @@
 @echo off
 cd /d "%~dp0"
-docker compose -f docker-compose.local.yml up --build -d --wait
+title Sinkur Setup
+echo Starting Sinkur. On the first run, setup may take a few minutes.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-local.ps1"
 if errorlevel 1 (
-  echo Sinkur could not start. Make sure Docker Desktop is installed and running.
+  echo.
+  echo Sinkur could not start. Check the message above and your internet connection, then retry.
   pause
   exit /b 1
 )
-echo Sinkur is starting at http://localhost:3000
-echo If the page is not ready yet, refresh it in a moment.
-start "" http://localhost:3000/setup
-pause

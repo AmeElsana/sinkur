@@ -1,0 +1,8 @@
+Invoice: INV-1024
+Work order: WO-1024
+Customer: Jamie Example
+Customer email: jamie@example.invalid
+Invoice date: 2025-02-04
+Invoice total: USD 250.00
+Amount paid: USD 100.00
+Balance due: USD 150.00

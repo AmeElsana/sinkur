@@ -1,19 +1,27 @@
 # Start Sinkur on your computer
 
-## Before you start
-Install Docker Desktop (Docker Compose v2 is required) and start it. You do not need Node.js, a separate database, an AI key, or an account with Sinkur to use this local package. The first startup uses the internet to download the app's runtime dependencies.
+## Start with one button
 
-1. Extract the ZIP to a folder.
-2. On Windows, double-click **Start-Sinkur.cmd**. On macOS/Linux open Terminal in that folder and run `./start-sinkur.sh`. Alternatively run `docker compose -f docker-compose.local.yml up --build --wait -d`.
-3. The launcher opens the setup wizard at **http://localhost:3000/setup** once Sinkur and its database are ready.
-4. Choose **Import email files** or **Connect email via IMAP**. Exported .eml messages, text-based PDF work orders/receipts and text files are supported. The mailbox option connects using TLS and an app password to read the most recent 50 messages in your selected folder. It does not send mail, mark it read or store the supplied password.
-5. Review the proposed customer names and contact information; select only actual clients and confirm. Sinkur adds them to Customers and links matching records instead of duplicating exact name/contact matches.
-6. Select **Open Sinkur dashboard**. Subsequent launches open the original dashboard. Open **Project inbox** for the same imported work orders, receipt register and confirmed progress; review the suggested fields before confirming.
+1. Download the Sinkur repository ZIP from GitHub and extract it to a folder you can keep.
+2. **Windows (64-bit):** double-click **Start-Sinkur.cmd**. **macOS:** double-click **Start-Sinkur.command** (if macOS requires permission, use Open from Finder or run `./start-sinkur.sh` from Terminal). **Linux:** run **start-sinkur.sh**.
+3. First launch prepares a private Node runtime, dependencies, PostgreSQL and the dashboard automatically. It needs internet access for these downloads. No Docker, separate database, AI key or developer tooling is required for the portable launcher. It may take several minutes. Keep the launch window open until you're done.
+4. When ready, your browser opens the **Setup wizard**. On future starts, Sinkur opens the existing dashboard.
 
-Try the synthetic sample files in `examples/email-workspace/` before importing actual email. If your provider does not allow password-based IMAP, use exported messages for now. Image-only receipts or scanned PDFs may require manual transcription.
+The portable launcher uses a checksum-verified Node runtime and installs locked application dependencies. It supports 64-bit Windows, macOS (Intel/Apple Silicon) and Linux (x64/ARM64 with standard glibc). Operating-system policies, network access or missing system libraries may require assistance; it does not change your system security settings or require an admin installation. Docker is an optional alternative for an existing Docker-based installation.
+
+## Import your business
+
+1. Choose **Import email files** or **Connect email via IMAP**. Exported .eml messages, text-based PDF work orders/invoices/receipts and text files are supported. Choose 50, 100 or 250 recent messages, or use a date cutoff for older email batches. The mailbox option is read-only and does not store the supplied password.
+2. Verify and select actual clients, then import them into Customers. Repeated exact contact/name matches link to the same customer. Uncertain matches stay for review.
+3. Review historical jobs and invoices. Publish jobs first, then invoices; verify original reference, customer, known dates, job status, total and outstanding balance. Historical jobs appear in **Jobs** and invoices appear in **Invoices**. An invoice with no real field job remains an opening invoice; no fake job or payment is created. Currently only USD invoices can be published. Vendor receipts and other staged documents remain in **Project inbox**.
+4. Select **Open Sinkur dashboard**. The main workspace remains unchanged. Reopen setup from Project inbox to review additional historical email later.
+
+Use sample files in `examples/email-workspace/` before real data. Some email providers require OAuth and cannot connect using an app password; export .eml messages instead. Image-only receipts or scanned PDFs need manual transcription. Suggestions are not guaranteed accurate; confirm every published amount and status.
 
 ## Local storage and restart
 
-Your database stays in the Docker volume. To stop Sinkur, run `docker compose -f docker-compose.local.yml down`. To restart, run the launcher. Do not use `down -v` unless you intend to delete all local data. Back up the volume before updating the app.
+The portable launcher stores your database under your own user data directory: Windows `%LOCALAPPDATA%\Sinkur`, macOS `~/Library/Application Support/Sinkur`, Linux `~/.local/share/sinkur` (or your XDG data directory). Keep that folder and back it up before updates. Close the launch window with Ctrl+C when finished, then double-click the launcher again to reopen the same database.
 
-This is a trusted single-computer deployment, not a remotely accessible or multi-user production service. Do not expose its web or database ports to the internet.
+If you previously ran the Docker variant, continue using `docker compose -f docker-compose.local.yml up --build` to retain its separate Docker volume. Portable and Docker installations do not automatically share databases. Never delete a volume or local data directory unless you intend to delete all records.
+
+This is a trusted single-computer deployment, not an internet-facing or multi-user production service.

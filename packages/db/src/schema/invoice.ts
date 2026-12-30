@@ -9,12 +9,15 @@ export const invoices = pgTable("invoices", {
     .notNull()
     .references(() => tenants.id, { onDelete: "cascade" }),
   jobId: uuid("job_id")
-    .notNull()
     .references(() => jobs.id, { onDelete: "restrict" }),
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
   status: text("status").notNull().default("draft"),
+  legacyInvoiceRef: text("legacy_invoice_ref"),
+  legacyInvoiceDate: timestamp("legacy_invoice_date", { withTimezone: true }),
+  openingPaidCents: integer("opening_paid_cents").notNull().default(0),
+  currency: text("currency").notNull().default("USD"),
   issuedAt: timestamp("issued_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -10,6 +10,8 @@ test("@smoke setup wizard imports reviewed client and opens existing dashboard",
  await expect(page.getByRole("heading",{name:"Confirm your client directory."})).toBeVisible();
  await page.getByRole("checkbox",{name:"Select "+name}).check();
  await page.getByRole("button",{name:"Import 1 selected client"}).click();
+ await expect(page.getByRole("heading",{name:"Import jobs and invoices."})).toBeVisible();
+ await page.getByRole("button",{name:"Finish history review"}).click();
  await expect(page.getByRole("heading",{name:"You're ready to work."})).toBeVisible();
  await page.getByRole("button",{name:"Open Sinkur dashboard"}).click();
  await expect(page.getByRole("link",{name:"Today",exact:true})).toBeVisible();

@@ -10,7 +10,8 @@ const tenantId = process.env.DEV_TENANT_ID;
 type Invoice = {
   id: string;
   status: string;
-  jobId: string;
+  jobId: string|null;
+  legacyInvoiceRef?:string|null;legacyInvoiceDate?:string|null;openingPaidCents?:number;currency?:string;
   lines: { description: string; amountCents: number }[];
 };
 
@@ -18,6 +19,7 @@ type PaymentSummary = {
   items: { id: string; method: string; amountCents: number; status: string }[];
   totalCents: number;
   paidCents: number;
+  openingPaidCents?:number;
   balanceDueCents: number;
 };
 
@@ -64,7 +66,7 @@ export default async function InvoicePage({
       </Link>
       {invoice ? (
         <>
-          <PageHeader title={`Invoice ${shortId(invoice.id)}`} />
+          <PageHeader title={`Invoice ${invoice.legacyInvoiceRef??shortId(invoice.id)}`} />
           <dl className="detail-grid">
             <div>
               <dt>Status</dt>
@@ -75,9 +77,7 @@ export default async function InvoicePage({
             <div>
               <dt>Job</dt>
               <dd>
-                <Link href={`/jobs/${invoice.jobId}`} className="mono">
-                  {shortId(invoice.jobId)}
-                </Link>
+                {invoice.jobId?<Link href={`/jobs/${invoice.jobId}`} className="mono">{shortId(invoice.jobId)}</Link>:<span>Imported opening balance (no field job)</span>}
               </dd>
             </div>
             <div>
@@ -85,9 +85,11 @@ export default async function InvoicePage({
               <dd className="amount">{formatMoney(totalCents)}</dd>
             </div>
             <div>
-              <dt>Paid</dt>
+              <dt>Paid (including opening amount)</dt>
               <dd className="amount">{formatMoney(paidCents)}</dd>
             </div>
+            {invoice.legacyInvoiceRef&&<div><dt>Opening amount settled</dt><dd className="amount">{formatMoney(invoice.openingPaidCents??0)}</dd></div>}
+            {invoice.legacyInvoiceDate&&<div><dt>Original invoice date</dt><dd>{invoice.legacyInvoiceDate.slice(0,10)}</dd></div>}
             <div>
               <dt>Balance due</dt>
               <dd className="amount">{formatMoney(balanceDue)}</dd>
@@ -120,7 +122,7 @@ export default async function InvoicePage({
             </section>
           ) : null}
 
-          {invoice.status !== "draft" ? (
+          {invoice.status === "void" ? <p className="alert alert--muted">Void invoice; no balance can be collected.</p> : invoice.status !== "draft" ? (
             <InvoiceCollectForm
               invoiceId={invoice.id}
               balanceDueCents={balanceDue}
