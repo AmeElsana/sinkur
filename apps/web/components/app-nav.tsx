@@ -39,8 +39,13 @@ export function AppNav() {
     <NavLink href="/jobs">Jobs</NavLink>
     <NavLink href="/invoices">Invoices</NavLink>
     <NavLink href="/email-workspace">Project inbox</NavLink>
+    <NavLink href="/mailbox-analysis">Mailbox intelligence</NavLink>
+    <NavLink href="/revenue-recovery">Revenue recovery</NavLink>
+    <NavLink href="/dispatch-assistant">Dispatch assistant</NavLink>
+    <NavLink href="/profitability">Job profitability</NavLink>
     <div className="app-nav-label">Field</div>
     <NavLink href="/my-jobs">My jobs</NavLink>
+    <NavLink href="/field-copilot">Field copilot</NavLink>
   </nav>
   );
 }

@@ -1,0 +1,38 @@
+From send@example.invalid Mon Feb  3 09:00:00 2025
+From: Jamie Client <jamie@example.invalid>
+To: dispatch@sampletrade.invalid
+Subject: Broken water heater
+Date: Mon, 3 Feb 2025 09:00:00 -0500
+Message-ID: <heater-request@sampletrade.invalid>
+Content-Type: text/plain; charset=utf-8
+
+Could you send a plumber? Our water heater stopped working.
+From dispatch@sampletrade.invalid Tue Feb  4 09:00:00 2025
+From: Dispatch <dispatch@sampletrade.invalid>
+To: Jamie Client <jamie@example.invalid>
+Subject: Re: Broken water heater
+Date: Tue, 4 Feb 2025 09:00:00 -0500
+Message-ID: <heater-scheduled@sampletrade.invalid>
+References: <heater-request@sampletrade.invalid>
+Content-Type: text/plain; charset=utf-8
+
+We will be there tomorrow.
+From dispatch@sampletrade.invalid Wed Feb  5 09:00:00 2025
+From: Dispatch <dispatch@sampletrade.invalid>
+To: Jamie Client <jamie@example.invalid>
+Subject: Re: Broken water heater
+Date: Wed, 5 Feb 2025 09:00:00 -0500
+Message-ID: <heater-done@sampletrade.invalid>
+References: <heater-request@sampletrade.invalid> <heater-scheduled@sampletrade.invalid>
+Content-Type: text/plain; charset=utf-8
+
+We completed the repair. The water heater is working again.
+From new@example.invalid Thu Feb  6 09:00:00 2025
+From: Another Client <new@example.invalid>
+To: dispatch@sampletrade.invalid
+Subject: Kitchen faucet leak
+Date: Thu, 6 Feb 2025 09:00:00 -0500
+Message-ID: <faucet-request@sampletrade.invalid>
+Content-Type: text/plain; charset=utf-8
+
+Please repair the leaking kitchen faucet.

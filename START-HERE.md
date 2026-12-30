@@ -25,3 +25,13 @@ The portable launcher stores your database under your own user data directory: W
 If you previously ran the Docker variant, continue using `docker compose -f docker-compose.local.yml up --build` to retain its separate Docker volume. Portable and Docker installations do not automatically share databases. Never delete a volume or local data directory unless you intend to delete all records.
 
 This is a trusted single-computer deployment, not an internet-facing or multi-user production service.
+
+## Analyze the entire company email history (recommended first)
+
+In the wizard choose **Analyze entire company mailbox**, or open **Mailbox intelligence** from Office navigation. Enter the company email address. Choose the read-only IMAP scan (all selectable folders including Sent and archives; excludes spam, trash and drafts), or select your exported .mbox archive / .eml files. The scanner processes all supported messages, not only a recent window, and reports duplicates, unsupported/oversized messages and partial scans. Gmail/Outlook accounts that prohibit password-based IMAP should use a permitted archive export.
+
+Try `examples/mailbox-analysis/company.mbox` with company address `dispatch@sampletrade.invalid`: Sinkur should discover a completed water-heater conversation and an open faucet request, without any preexisting work-order numbers.
+
+The generated work list shows inferred requested, scheduled, in-progress, blocked, completed, canceled and needs-review statuses with source email excerpts. Review evidence and confirm client/job details before publishing. No assignment, invoice, payment or outgoing email is created automatically. Rules analyze local text and thread relationships; ambiguous cases, oversized messages, unsupported attachment-only content and incomplete exports require review. Rescans deduplicate messages and preserve published native job links.
+
+Use the additional Office workspaces to find unbilled work, review unpaid and overdue balances, recommend dispatch, and track documented job costs. Field copilot prepares service notes, photos and draft billing inputs, subject to review. All operate locally and require explicit confirmation for actions.

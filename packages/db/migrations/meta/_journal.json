@@ -64,6 +64,41 @@
       "when": 1733040000000,
       "tag": "0008_historical_email_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1733043600000,
+      "tag": "0009_mailbox_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1733047200000,
+      "tag": "0010_revenue_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1733050800000,
+      "tag": "0011_dispatch_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1733054400000,
+      "tag": "0012_field_copilot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1733058000000,
+      "tag": "0013_job_costs",
+      "breakpoints": true
     }
   ]
 }

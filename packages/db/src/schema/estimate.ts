@@ -13,6 +13,8 @@ export const estimates = pgTable("estimates", {
     .references(() => customers.id, { onDelete: "restrict" }),
   propertyId: uuid("property_id").references(() => properties.id),
   status: text("status").notNull().default("draft"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  lastFollowedUpAt: timestamp("last_followed_up_at", { withTimezone: true }),
   linkedJobId: uuid("linked_job_id").references(() => jobs.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -89,8 +89,8 @@ export async function registerEstimateRoutes(app: FastifyInstance, db: Db) {
 
         const [updated] = await db
           .update(estimates)
-          .set({ status: "sent" })
-          .where(eq(estimates.id, estimateId))
+          .set({ status: "sent", sentAt: new Date() })
+          .where(and(eq(estimates.id, estimateId), eq(estimates.tenantId, tenantId)))
           .returning();
 
         await recordTimeline(db, {
@@ -152,7 +152,7 @@ export async function registerEstimateRoutes(app: FastifyInstance, db: Db) {
           const [updated] = await tx
             .update(estimates)
             .set({ status: "approved", linkedJobId: job!.id })
-            .where(eq(estimates.id, estimateId))
+            .where(and(eq(estimates.id, estimateId), eq(estimates.tenantId, tenantId)))
             .returning();
 
           await recordTimeline(tx as unknown as Db, {

@@ -392,6 +392,82 @@ paths:
         "409":
           description: Conflicting source or reference; existing record unchanged.
 
+  /v1/tenants/{tenantId}/mailbox-analysis:
+    get:
+      operationId: mailboxAnalysis
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+        - { name: account, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Tenant-admin generated work list, evidence, scan history and customer directory. }
+        "403": { description: Admin membership required. }
+  /v1/tenants/{tenantId}/mailbox-analysis/scan:
+    post:
+      operationId: scanCompanyMailbox
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "202": { description: Read-only whole-mailbox scan started; credentials are not persisted. }
+        "409": { description: Scan already running for account. }
+  /v1/tenants/{tenantId}/mailbox-analysis/import:
+    post:
+      operationId: importMailboxMessages
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200": { description: Imported and deduplicated archive batch counts. }
+  /v1/tenants/{tenantId}/mailbox-analysis/publish:
+    post:
+      operationId: publishMailboxCandidate
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "201": { description: Explicitly reviewed native job published. }
+        "409": { description: Candidate ambiguity or existing record conflict. }
+  /v1/tenants/{tenantId}/revenue-recovery:
+    get:
+      operationId: revenueRecovery
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200": { description: Completed unbilled candidates, outstanding and verified overdue balances, stale sent estimates. }
+  /v1/tenants/{tenantId}/dispatch-assistant:
+    get:
+      operationId: dispatchAssistant
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200": { description: Actual dispatchable technicians, profiles and schedulable jobs. }
+  /v1/tenants/{tenantId}/dispatch-assistant/recommend:
+    post:
+      operationId: recommendDispatch
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200": { description: Explainable ranking from confirmed requirements, territory, skills and known availability. }
+  /v1/tenants/{tenantId}/dispatch-assistant/confirm:
+    post:
+      operationId: confirmDispatch
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200": { description: Explicitly confirmed native schedule. }
+        "409": { description: Ineligible technician or insufficient review. }
+  /v1/tenants/{tenantId}/field-copilot/jobs:
+    get:
+      operationId: fieldCopilotJobs
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200": { description: Authorized job list for service report capture. }
+  /v1/tenants/{tenantId}/profitability:
+    get:
+      operationId: jobProfitability
+      parameters:
+        - $ref: "#/components/parameters/tenantId"
+      responses:
+        "200": { description: Billed revenue, collectible amounts, documented costs, margins and reconciliation completeness. }
+
 components:
   parameters:
     tenantId:

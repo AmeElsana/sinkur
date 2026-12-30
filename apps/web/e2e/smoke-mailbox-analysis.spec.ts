@@ -1,0 +1,20 @@
+import {test,expect} from "./smoke";
+test("@smoke full archive infers completed work without number and publishes native job",async({page})=>{
+ const tag=Date.now(),company=`office-${tag}@company.example`,client=`client-${tag}@customer.example`,subject="Leaking roof "+tag;
+ const mail=(id:string,from:string,to:string,sub:string,date:string,text:string,refs="")=>["From sender@example.invalid Mon Feb  3 09:00:00 2025",`From: ${from}`,`To: ${to}`,`Subject: ${sub}`,`Date: ${date}`,`Message-ID: <${id}-${tag}@example.invalid>`,...(refs?[`References: <${refs}-${tag}@example.invalid>`]:[]),"Content-Type: text/plain","",""+text,""].join("\n");
+ const archive=mail("a",`Client <${client}>`,company,subject,"Mon, 3 Feb 2025 09:00:00 -0500","Could you repair the leaking roof?")+ "\n"+mail("b",company,client,"Re: "+subject,"Tue, 4 Feb 2025 09:00:00 -0500","We completed the repair. The leak is fixed.","a");
+ await page.goto("/mailbox-analysis");
+ await page.getByRole("button",{name:"Import whole archive (.mbox / .eml)"}).click();
+ await page.getByLabel("Company email address").fill(company);
+ await page.getByLabel("Choose archive files").setInputFiles({name:"company.mbox",mimeType:"application/mbox",buffer:Buffer.from(archive)});
+ await page.getByRole("button",{name:"Analyze archive"}).click();
+ const row=page.getByRole("row").filter({hasText:subject});
+ await expect(row).toBeVisible();
+ await expect(row).toContainText("completed");
+ await row.getByRole("button",{name:"Review & publish"}).click();
+ await page.getByLabel("Verified name").fill("Roof Customer "+tag);
+ await page.getByRole("button",{name:"Confirm job",exact:true}).click();
+ await expect(row.getByRole("link",{name:"View job"})).toBeVisible();
+ await row.getByRole("link",{name:"View job"}).click();
+ await expect(page.getByText("Imported historical record.",{exact:false})).toBeVisible();
+});

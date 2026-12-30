@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, integer, date } from "drizzle-orm/pg-core";
 import { tenants } from "./tenancy.js";
 import { jobs } from "./job.js";
 import { customers } from "./customer.js";
@@ -18,6 +18,8 @@ export const invoices = pgTable("invoices", {
   legacyInvoiceDate: timestamp("legacy_invoice_date", { withTimezone: true }),
   openingPaidCents: integer("opening_paid_cents").notNull().default(0),
   currency: text("currency").notNull().default("USD"),
+  dueDate: date("due_date"),
+  dueDateVerifiedAt: timestamp("due_date_verified_at", { withTimezone: true }),
   issuedAt: timestamp("issued_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
