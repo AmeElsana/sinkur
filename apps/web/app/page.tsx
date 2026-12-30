@@ -1,4 +1,5 @@
-﻿import { apiGet } from "@/lib/server-api";
+import { redirect } from "next/navigation";
+import { apiGet } from "@/lib/server-api";
 import { Today, type Workspace } from "./today";
 import "./today.css";
 
@@ -27,6 +28,10 @@ async function writeBriefing(count: number) {
 }
 
 export default async function HomePage() {
+  if(process.env.SINKUR_FIRST_RUN_WIZARD==="1" && process.env.DEV_TENANT_ID){
+    const state=await apiGet<{completed:boolean}>(`/v1/tenants/${process.env.DEV_TENANT_ID}/email-workspace/setup`).catch(()=>null);
+    if(state&&!state.completed)redirect("/setup");
+  }
   let workspace: Workspace | null = null;
   const tenant = process.env.DEV_TENANT_ID;
   if (tenant) {

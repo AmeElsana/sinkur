@@ -11,6 +11,7 @@
     "test:smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
     "maplibre-gl": "5",
     "next": "^15.1.0",
     "react": "^19.0.0",

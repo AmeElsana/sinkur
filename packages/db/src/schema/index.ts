@@ -7,3 +7,4 @@ export * from "./scope.js";
 export * from "./estimate.js";
 export * from "./invoice.js";
 export * from "./payment.js";
+export * from "./email-workspace.js";

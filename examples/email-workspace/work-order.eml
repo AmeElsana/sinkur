@@ -1,0 +1,15 @@
+From: Dispatch <dispatch@example.invalid>
+To: Office <office@example.invalid>
+Subject: Work order: WO-1024
+Date: Tue, 29 Dec 2026 10:00:00 -0500
+Message-ID: <sample-wo-1024@example.invalid>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Work order: WO-1024
+Customer: Jamie Example
+Customer email: jamie@example.invalid
+Customer phone: 555-010-1234
+Vendor: Sample Heating
+Status: In progress
+Replace the air filter and inspect the system. Synthetic training example.

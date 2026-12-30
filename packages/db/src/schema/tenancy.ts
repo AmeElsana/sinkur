@@ -8,6 +8,7 @@ import {
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").primaryKey().defaultRandom(),
+  onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

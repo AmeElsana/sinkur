@@ -6,6 +6,7 @@ import { registerTenantAuth } from "./plugins/tenant-auth.js";
 import { registerCustomerRoutes } from "./routes/v1/customers.js";
 import { registerJobRoutes } from "./routes/v1/jobs.js";
 import { registerTodayRoutes } from "./routes/v1/today.js";
+import { registerEmailWorkspace } from "./routes/v1/email-workspace.js";
 import { registerInvoiceRoutes } from "./routes/v1/invoices.js";
 import { registerEstimateRoutes } from "./routes/v1/estimates.js";
 import { registerMembershipRoutes } from "./routes/v1/memberships.js";
@@ -33,6 +34,7 @@ async function buildServer() {
   await registerCustomerRoutes(app, db);
   await registerJobRoutes(app, db);
   await registerTodayRoutes(app, db);
+  await registerEmailWorkspace(app, db);
   await registerInvoiceRoutes(app, db);
   await registerEstimateRoutes(app, db);
   await registerMembershipRoutes(app, db);
@@ -46,7 +48,7 @@ async function buildServer() {
 const app = await buildServer();
 
 try {
-  await app.listen({ port, host: "0.0.0.0" });
+  await app.listen({ port, host: process.env.API_HOST ?? "127.0.0.1" });
 } catch (err) {
   app.log.error(err);
   process.exit(1);

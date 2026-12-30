@@ -72,3 +72,21 @@ pnpm test:smoke
 Covers Today, queue, customers, and invoices (`@smoke` tag). Add or update specs in the same change set as new web features.
 
 OpenAPI: [`packages/contracts/openapi/v1.yaml`](packages/contracts/openapi/v1.yaml)
+## Local client installation — Project inbox
+
+Install Docker Desktop (with Docker Compose), extract this source package, and run from the repository directory:
+
+```sh
+docker compose -f docker-compose.local.yml up --build
+```
+
+On Windows, you can also double-click `Start-Sinkur.cmd`. On macOS/Linux, run `./start-sinkur.sh`. The launchers wait for the app and open the first-run **Setup wizard** at http://localhost:3000/setup. Choose exported emails or a read-only IMAP mailbox, review the proposed clients, then import selected people into the existing customer directory. Finish setup to open the existing dashboard. The Project inbox keeps imported work orders, receipts, and progress updates together; reopen the wizard using Import clients from email. The first start downloads dependencies and initializes a persistent PostgreSQL database; future starts reuse it. Stop with Ctrl+C when running in the foreground (or `docker compose -f docker-compose.local.yml down`); do not use `down -v` unless you intend to delete all local data. This is a single-machine, trusted-user installation, not an internet-facing deployment. The web port is bound to loopback and the API is not exposed. Back up the database volume before upgrades.
+
+- Export work-order emails as .eml and import them, including multiple files at once. Alternatively, paste the email text or upload a text-based PDF receipt or .txt/.csv file.
+- Review the suggested type, work-order/project reference, receipt amount, currency and progress; confirm or correct before it enters the project and receipt lists. Receipts are expenses, not customer payments.
+- Group related messages and receipts using the same work-order number. Confirm status updates to change the displayed project progress. Unmatched receipts remain in the register.
+- Exact imported documents are deduplicated by content; unsupported/scanned attachments appear for manual review. Current extraction recognizes explicit labels and text; it does not perform OCR, guess amounts, or run AI on private email.
+- Optional direct email sync: set the `SINKUR_IMAP_*` environment values in a private root `.env` file (see .env.example). Use a dedicated folder or account and a provider-supported app password. **Sync inbox** reads the latest 50 messages without marking them read, and skips oversized messages. No mail is sent or modified. OAuth-only providers require a separate integration. No credentials are needed for manual import. The wizard also supports one-time IMAP credentials without saving the password. Docker Desktop must already be installed and running; the ZIP itself does not execute automatically on extraction.
+- Native development mode: install Poppler (`pdftotext` on PATH) for PDF extraction and use the existing setup. No external AI API key required.
+
+Sample synthetic work-order emails and receipts are in `examples/email-workspace/`.

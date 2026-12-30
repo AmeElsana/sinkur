@@ -1,0 +1,11 @@
+From: Tech <tech@example.invalid>
+To: Office <office@example.invalid>
+Subject: Progress update: WO-1024
+Date: Tue, 29 Dec 2026 14:00:00 -0500
+Message-ID: <sample-update-1024@example.invalid>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Work order: WO-1024
+Status: Completed
+Inspection done. Synthetic training example.

@@ -1,0 +1,4 @@
+Receipt
+Work order: WO-1024
+Vendor: Sample Supply
+Grand total: USD 149.99

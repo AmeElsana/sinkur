@@ -4,6 +4,7 @@ import { shortId } from "@/lib/display";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 
+export const dynamic = "force-dynamic";
 const tenantId = process.env.DEV_TENANT_ID;
 
 type JobList = { items: { id: string; status: string }[] };

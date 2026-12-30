@@ -37,6 +37,7 @@ export function AppNav() {
     </NavLink>
     <NavLink href="/customers">Customers</NavLink>
     <NavLink href="/invoices">Invoices</NavLink>
+    <NavLink href="/email-workspace">Project inbox</NavLink>
     <div className="app-nav-label">Field</div>
     <NavLink href="/my-jobs">My jobs</NavLink>
   </nav>

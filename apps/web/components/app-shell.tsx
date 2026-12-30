@@ -1,3 +1,5 @@
+"use client";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { AppNav } from "./app-nav";
 
@@ -8,6 +10,8 @@ export function AppShell({
   children: React.ReactNode;
   width?: "full" | "medium" | "narrow";
 }) {
+  const pathname=usePathname();
+  if(pathname==="/setup")return <div className="setup-shell">{children}</div>;
   const mainClass =
     width === "narrow"
       ? "app-main app-main--narrow"
