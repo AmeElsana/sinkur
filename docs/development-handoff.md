@@ -48,11 +48,15 @@ pnpm --filter @sinkur/domain test
 cd apps/api && npx vitest run test/unit
 RUN_INTEGRATION_TESTS=1 DEV_TENANT_ID=<id> npx vitest run test/integration   # API must be running
 cd apps/web && npx next build
-cd apps/web && npx playwright test --grep @smoke                            # API + `next start` running
+cd apps/web && npx playwright test --grep @smoke                            # API + web (node server.mjs) running
+pnpm --filter @sinkur/launcher test
+ACCOUNTS_BASE_URL=http://localhost:3100 npx playwright test e2e/accounts.spec.ts   # web in SINKUR_AUTH_MODE=local on a business with no accounts
 ```
 
-Run Playwright smoke tests against `next start`, not `next dev`: file-upload specs race hydration in dev mode. A fresh tenant redirects `/` to `/setup` until onboarding is finished.
+Running Sinkur the way customers do: see [deployment.md](deployment.md) (`pnpm sinkur start --open`). The launcher refuses to run as root; in a root-only container run it as an unprivileged user (for example `setpriv --reuid=65534 --regid=65534 --clear-groups`).
+
+Run Playwright smoke tests against the production build (`node apps/web/server.mjs`), not `next dev`: file-upload specs race hydration in dev mode. A fresh tenant redirects `/` to `/setup` until onboarding is finished.
 
 ## Next action
 
-Phase 7: security and distribution: local user accounts with role presets (owner, office manager, dispatcher, technician, accountant) and configurable permissions, local-only by default with optional authenticated LAN access, backup and restore, data portability, Windows/macOS packaging, background start, update and rollback, offline behavior.
+Phase 8: commercial readiness: licensing, trials and entitlements that never block access to existing records; Google/Microsoft/email sign-in for the commercial account kept separate from business data; graceful licensing outages; deployment documentation.

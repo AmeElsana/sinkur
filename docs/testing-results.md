@@ -2,6 +2,19 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phase 7b: launcher, packaging, updates and LAN (2026-12-31)
+
+| Check | Result |
+| --- | --- |
+| `pnpm typecheck` (now includes `@sinkur/launcher`) | Pass |
+| Launcher unit tests | 13/13: backoff, data folders per OS, config defaults, LaunchAgent/systemd/Task Scheduler files with escaping, release verification (signed, tampered, extra file, wrong key, unsigned, swapped link), update success, automatic rollback, manual rollback, pruning, shipped-settings allowlist |
+| Domain / API unit / integration / smoke | 33/33, 43/43, 55/55, 22/22 |
+| Launcher end to end (Linux, unprivileged user, fresh data folder) | Refuses root. Creates PostgreSQL 16 cluster, applies 22 migrations, creates the business, starts API and web. All three listen on 127.0.0.1 only. Data folder 0700, secrets 0600. Sign-in required (development identity refused: 401). Automatic backup taken. API killed with SIGKILL came back in 2 s. `backup`, `stop`, `restore` (refused without `--yes`, then restored with a safety backup), `status`, `service show` all worked. |
+| Legacy portable data folder | Adopted the old `database-password` and existing business unchanged |
+| Packaging | Signed 0.7.0 release (21,045 entries, production dependencies only, offline install) installed to a fresh root and started |
+| Updates | Tampered release refused (checksum). Unsigned refused. 0.7.0→0.7.1 updated after a pre-update backup. Broken 0.7.2 rolled back to 0.7.1 automatically (180 s before the fast-fail change). 0.7.1→0.7.0 manual rollback. 0.7.0→0.8.0 updated. Broken 0.8.1 rolled back in 23 s. |
+| LAN (web via `server.mjs` on 0.0.0.0, reached at the container's address) | Refuses to start without local accounts (exit 2). Remote login refused while network access is off. Forged `X-Forwarded-For`/`x-sinkur-client-ip` ignored (first-owner setup still refused as remote). With network access on: unauthenticated page redirected to sign-in on the LAN host, remote sign-in 200, page with session 200, remote restore refused, cross-site login 403. |
+
 ## Phase 7a: accounts, roles, network access and backups (2026-12-31)
 
 | Check | Result |
