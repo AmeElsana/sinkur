@@ -18,3 +18,4 @@ export * from "./business-profile.js";
 export * from "./mail-accounts.js";
 export * from "./extraction.js";
 export * from "./operations.js";
+export * from "./workforce.js";

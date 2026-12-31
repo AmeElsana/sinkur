@@ -1,4 +1,6 @@
 import type { FastifyInstance } from "fastify";
+import { allocateInvoiceNumber } from "../../lib/invoice-numbering.js";
+import { proposalCheckForJob } from "../../lib/proposal-policy.js";
 import { and, desc, eq, ilike, lt, or } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import { invoiceLines, invoices, jobAssignments, jobScopeLines, jobs } from "@sinkur/db";
@@ -216,32 +218,36 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
       const auth = request.auth!;
 
       return withIdempotency(db, request, reply, tenantId, true, {}, async () => {
-        const [invoice] = await db
-          .select()
-          .from(invoices)
-          .where(and(eq(invoices.tenantId, tenantId), eq(invoices.id, invoiceId)))
-          .limit(1);
-        if (!invoice) return { status: 404, body: { error: "not_found" } as object };
-        if (invoice.status !== "draft") {
-          return { status: 409, body: { error: "not_draft" } as object };
-        }
-
-        const [updated] = await db
-          .update(invoices)
-          .set({ status: "issued", issuedAt: new Date() })
-          .where(eq(invoices.id, invoiceId))
-          .returning();
-
-        await recordTimeline(db, {
-          tenantId,
-          aggregateType: invoice.jobId?"job":"customer",
-          aggregateId: invoice.jobId??invoice.customerId,
-          eventType: "invoice_issued",
-          actorSubject: auth.clerkUserId,
-          payload: { invoiceId },
+        // Finalizing is the only step that assigns an invoice number, in the same transaction as the status change.
+        const result = await db.transaction(async (tx) => {
+          const [invoice] = await tx
+            .select()
+            .from(invoices)
+            .where(and(eq(invoices.tenantId, tenantId), eq(invoices.id, invoiceId)))
+            .for("update");
+          if (!invoice) return { status: 404, body: { error: "not_found" } as object };
+          if (invoice.status !== "draft") {
+            return { status: 409, body: { error: "not_draft" } as object };
+          }
+          const check = invoice.jobId ? await proposalCheckForJob(tx as unknown as Db, tenantId, invoice.jobId) : null;
+          if (check?.blocked) return { status: 409, body: { error: "proposal_required", message: check.message } as object };
+          const number = invoice.number ?? (await allocateInvoiceNumber(tx, tenantId));
+          const [updated] = await tx
+            .update(invoices)
+            .set({ status: "issued", issuedAt: new Date(), number, numberSource: invoice.numberSource ?? "sequence" })
+            .where(eq(invoices.id, invoiceId))
+            .returning();
+          await recordTimeline(tx as unknown as Db, {
+            tenantId,
+            aggregateType: invoice.jobId?"job":"customer",
+            aggregateId: invoice.jobId??invoice.customerId,
+            eventType: "invoice_issued",
+            actorSubject: auth.clerkUserId,
+            payload: { invoiceId, number },
+          });
+          return { status: 200, body: { id: updated!.id, status: updated!.status, number, ...(check?.message ? { warning: check.message } : {}) } };
         });
-
-        return { status: 200, body: { id: updated!.id, status: updated!.status } };
+        return result;
       });
     },
   );

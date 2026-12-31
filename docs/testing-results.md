@@ -2,6 +2,19 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phase 6 — workforce and financial, 2026-12-31
+
+| Check | Result |
+| --- | --- |
+| Migrations 0018 (numbering, directory, agreements, templates, threshold policy; imported invoices keep their numbers) and 0019 (agreement-billed invoices widen the job-or-import rule) | Pass |
+| `pnpm typecheck` | Pass |
+| Domain unit tests | 30/30 (adds number formatting, manual number validation, $349.99/$350.00/$350.01, partial invoices, warn/off modes, schedule clamping and bounds) |
+| API unit tests | 43/43 |
+| API integration tests | 48/48. Adds `workforce-financial.test.ts`, run in a throwaway tenant: 12 invoices finalized concurrently get distinct gapless numbers with a configured prefix/start/padding; a manual number is kept; a hand-typed number that collides with the sequence is skipped; re-finalize refused without burning a number; previews do not consume numbers; threshold at $349.99/$350.00/$350.01 (200/200/409); partial invoices $200 + $200 held under "require", allowed with a warning under "warn" and the held attempt consumed no number; directory validation, filters, history and crew suggestions; agreements dry run, create, idempotent rerun, pause; templates with a single default, optimistic locking, preview; role checks (dispatcher cannot change numbering, policy, templates or the directory). |
+| Web production build | Pass, no warnings |
+| Playwright `@smoke` | 21/21 (adds `smoke-workforce.spec.ts`) |
+| Visual check | Draft invoice controls and print view reviewed. |
+
 ## Phase 5 — operations, 2026-12-31
 
 | Check | Result |

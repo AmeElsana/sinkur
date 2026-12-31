@@ -12,6 +12,8 @@ export function AppShell({
 }) {
   const pathname=usePathname();
   if(pathname==="/setup")return <div className="setup-shell">{children}</div>;
+  // Printable documents render without the navigation.
+  if(pathname?.endsWith("/print"))return <div className="print-shell">{children}</div>;
   const mainClass =
     width === "narrow"
       ? "app-main app-main--narrow"

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { invoiceNumberFree } from "../../lib/invoice-numbering.js";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { customers, emailDocuments, jobs, invoices, invoiceLines, type Db } from "@sinkur/db";
 import { requireAdmin } from "../../plugins/tenant-auth.js";
@@ -66,7 +67,7 @@ export async function registerEmailHistory(app:FastifyInstance,db:Db){
      const status=b.status==="void"?"void":balance===0?"paid":openingPaid>0?"partially_paid":"issued";
      const [existing]=await tx.select().from(invoices).where(and(eq(invoices.tenantId,tenantId),eq(invoices.customerId,b.customerId),eq(invoices.legacyInvoiceRef,ref)));
      if(existing&&(existing.openingPaidCents!==openingPaid||existing.currency!=="USD"||existing.jobId!==jobId||existing.legacyInvoiceDate?.toISOString()!==when?.toISOString()||await invoiceTotalCents(tx as unknown as Db,tenantId,existing.id)!==total||(existing.status==="void")!==(status==="void")))return {status:409,body:{error:"reference_conflict",message:"This invoice reference already exists with different opening facts. Review it without overwriting live balances."}};
-     const invoice=existing??(await tx.insert(invoices).values({tenantId,customerId:b.customerId,jobId,legacyInvoiceRef:ref,legacyInvoiceDate:when,openingPaidCents:openingPaid,currency:"USD",status,createdAt:when??new Date(),issuedAt:when}).returning())[0]!;
+     const invoice=existing??(await tx.insert(invoices).values({tenantId,customerId:b.customerId,jobId,legacyInvoiceRef:ref,...(await invoiceNumberFree(tx,tenantId,ref)?{number:ref,numberSource:"imported"}:{}),legacyInvoiceDate:when,openingPaidCents:openingPaid,currency:"USD",status,createdAt:when??new Date(),issuedAt:when}).returning())[0]!;
      if(!existing){
        await tx.insert(invoiceLines).values({tenantId,invoiceId:invoice.id,description:"Original invoice total (imported snapshot)",amountCents:total});
        await recordTimeline(tx as unknown as Db,{tenantId,aggregateType:"customer",aggregateId:b.customerId,eventType:"opening_invoice_imported",actorSubject,payload:{...provenance,invoiceId:invoice.id,jobId,totalCents:total,openingBalanceCents:balance,openingPaidCents:openingPaid,currency:"USD",status}});

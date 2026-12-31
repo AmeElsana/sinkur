@@ -55,4 +55,4 @@ Run Playwright smoke tests against `next start`, not `next dev`: file-upload spe
 
 ## Next action
 
-Phase 6: workforce and financial: employee and subcontractor directory (specialties, availability, service areas, assignment history), recurring agreements with separate service and billing schedules, editable invoice and proposal templates, transactional invoice numbering on explicit finalize only, and a configurable proposal threshold.
+Phase 7: security and distribution: local user accounts with role presets (owner, office manager, dispatcher, technician, accountant) and configurable permissions, local-only by default with optional authenticated LAN access, backup and restore, data portability, Windows/macOS packaging, background start, update and rollback, offline behavior.

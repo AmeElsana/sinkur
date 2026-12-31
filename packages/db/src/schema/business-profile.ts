@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, jsonb, integer } from "drizzle-orm/pg-core";
 import { tenants } from "./tenancy.js";
 
 export const businessProfiles = pgTable("business_profiles", {
@@ -10,6 +10,8 @@ export const businessProfiles = pgTable("business_profiles", {
   email: text("email"),
   serviceArea: text("service_area"),
   emailSetup: text("email_setup").notNull().default("later"),
+  proposalThresholdCents: integer("proposal_threshold_cents"),
+  proposalThresholdMode: text("proposal_threshold_mode").notNull().default("off"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

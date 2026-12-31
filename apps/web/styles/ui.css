@@ -612,3 +612,40 @@ textarea.input { resize: vertical; }
 .text-action:disabled { opacity: 0.5; cursor: default; }
 .panel .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
 .panel .section-heading > span { font-size: 0.8125rem; color: var(--text-secondary); }
+
+/* Printable documents */
+.print-shell { min-height: 100vh; background: var(--surface-muted); padding: var(--space-6) var(--space-4); }
+.print-toolbar { max-width: 800px; margin: 0 auto var(--space-4); display: flex; justify-content: space-between; }
+.printable { --doc-accent: #111; max-width: 800px; margin: 0 auto; background: #fff; border: 1px solid var(--border); padding: 48px; font-size: 0.875rem; position: relative; }
+.printable-draft { position: absolute; top: 16px; right: 48px; margin: 0; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; color: var(--danger); }
+.printable-head { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid var(--doc-accent); padding-bottom: 16px; margin-bottom: 24px; }
+.printable-head h1 { font-size: 1.25rem; margin: 0 0 4px; }
+.printable-head p, .printable-to p, .printable-meta p { margin: 0; color: var(--text-secondary); }
+.printable-meta { text-align: right; }
+.printable-meta h2 { font-size: 1.5rem; margin: 0 0 4px; color: var(--doc-accent); }
+.printable-to h3, .printable-terms h3 { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-tertiary); margin: 0 0 4px; }
+.printable-intro { margin: 24px 0; }
+.printable-lines { width: 100%; border-collapse: collapse; margin: 24px 0; }
+.printable-lines th { text-align: left; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-tertiary); border-bottom: 1px solid var(--border); padding: 8px 0; }
+.printable-lines th:last-child, .printable-lines td:last-child { text-align: right; }
+.printable-lines td { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.printable-lines tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--doc-accent); }
+.printable-terms { margin-top: 24px; white-space: pre-wrap; }
+.printable-foot { margin-top: 32px; font-size: 0.75rem; color: var(--text-tertiary); text-align: center; }
+.invoice-finalize { margin-top: var(--space-6); }
+@media print {
+  .print-shell { padding: 0; background: #fff; }
+  .print-toolbar { display: none; }
+  .printable { border: 0; padding: 0; max-width: none; }
+}
+.settings-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; }
+.settings-row .record-field { min-width: 160px; }
+.template-editor { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+@media (min-width: 1100px) { .template-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
+.template-preview .printable { padding: 24px; font-size: 0.75rem; }
+.person-form { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: var(--space-3); }
+.person-form .person-trades, .person-form .person-hours, .person-form .btn-group, .person-form .alert { grid-column: 1 / -1; }
+.person-form fieldset { border: 0; padding: 0; margin: 0; }
+.person-trades > div { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-weight: 400; }
+.person-hours > div { display: grid; grid-template-columns: 80px 120px 120px; gap: var(--space-2); align-items: center; font-weight: 400; margin-top: var(--space-1); }
+.crew-suggestions { margin-top: var(--space-3); font-size: 0.8125rem; } .crew-suggestions summary { cursor: pointer; font-weight: 600; }

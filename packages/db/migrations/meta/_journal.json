@@ -127,6 +127,20 @@
       "when": 1733155200000,
       "tag": "0017_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1733241600000,
+      "tag": "0018_workforce_financial",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1733328000000,
+      "tag": "0019_agreement_invoices",
+      "breakpoints": true
     }
   ]
 }

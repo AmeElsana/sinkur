@@ -50,7 +50,9 @@ export default async function JobPage({
   let invoices: JobInvoices["items"] = [];
   let error: string | null = null;
   let workspace: Workspace | null = null;
-  let staff: string[] = [];
+  let staff: { key: string; label: string }[] = [];
+  let proposal: { required: boolean; blocked: boolean; message: string | null } | null = null;
+  let suggestions: { assignmentKey: string; name: string; score: number; reasons: string[] }[] = [];
   const readRole = fieldView ? "technician" : "dispatcher";
   try {
     job = await apiGet<Job>(`/v1/tenants/${tenantId}/jobs/${id}`, readRole);
@@ -59,10 +61,19 @@ export default async function JobPage({
     const inv = await apiGet<JobInvoices>(`/v1/tenants/${tenantId}/jobs/${id}/invoices`, readRole);
     invoices = inv.items;
     if (!fieldView) {
-      [workspace, staff] = await Promise.all([
+      const [ws, directory, logins, check, crew] = await Promise.all([
         apiGet<Workspace>(`/v1/tenants/${tenantId}/jobs/${id}/workspace`).catch(() => null),
-        apiGet<{ items: { clerkUserId: string; role: string }[] }>(`/v1/tenants/${tenantId}/staff`).then((r) => r.items.filter((m) => m.role === "technician").map((m) => m.clerkUserId)).catch(() => []),
+        apiGet<{ items: { assignmentKey: string; name: string; kind: string }[] }>(`/v1/tenants/${tenantId}/directory`).catch(() => ({ items: [] })),
+        apiGet<{ items: { clerkUserId: string; role: string }[] }>(`/v1/tenants/${tenantId}/staff`).catch(() => ({ items: [] })),
+        apiGet<{ required: boolean; blocked: boolean; message: string | null }>(`/v1/tenants/${tenantId}/jobs/${id}/proposal-check`).catch(() => null),
+        apiGet<{ items: { assignmentKey: string; name: string; score: number; reasons: string[] }[] }>(`/v1/tenants/${tenantId}/jobs/${id}/crew-suggestions`).catch(() => ({ items: [] })),
       ]);
+      workspace = ws;
+      proposal = check;
+      suggestions = crew.items;
+      // Directory entries by name (employees and subcontractors), plus technician logins not yet in the directory.
+      const listed = new Set(directory.items.map((d) => d.assignmentKey));
+      staff = [...directory.items.map((d) => ({ key: d.assignmentKey, label: d.kind === "subcontractor" ? `${d.name} (sub)` : d.name })), ...logins.items.filter((m) => m.role === "technician" && !listed.has(m.clerkUserId)).map((m) => ({ key: m.clerkUserId, label: m.clerkUserId }))];
     }
   } catch (e) {
     error = e instanceof Error ? e.message : "Failed to load job";
@@ -107,9 +118,10 @@ export default async function JobPage({
           </div>
         </dl>
       ) : null}
+      {proposal?.message && <p className={`alert ${proposal.blocked ? "alert--error" : "alert--muted"}`} style={{ marginTop: "var(--space-4)" }}>{proposal.message}</p>}
       {job && workspace ? (
         <div className="job-workspace">
-          <Appointments jobId={job.id} items={workspace.appointments} technicians={staff} canBook={!job.legacyHistorical && job.status !== "canceled"} />
+          <Appointments jobId={job.id} items={workspace.appointments} technicians={staff} suggestions={suggestions} canBook={!job.legacyHistorical && job.status !== "canceled"} />
           <TaskList tasks={workspace.tasks} jobId={job.id} propertyId={workspace.property?.id} />
           {workspace.correspondence.length > 0 && (
             <section className="panel" aria-label="Correspondence">

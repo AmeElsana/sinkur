@@ -42,6 +42,8 @@ export function AppNav() {
     <NavLink href="/jobs">Jobs</NavLink>
     <NavLink href="/properties">Property Book</NavLink>
     <NavLink href="/invoices">Invoices</NavLink>
+    <NavLink href="/agreements">Agreements</NavLink>
+    <NavLink href="/team">Team</NavLink>
     <div className="app-nav-label">Email &amp; imports</div>
     <NavLink href="/email-workspace">Project inbox</NavLink>
     <NavLink href="/mailbox-analysis">Mailbox intelligence</NavLink>
@@ -55,6 +57,7 @@ export function AppNav() {
     <div className="app-nav-label">Settings</div>
     <NavLink href="/settings/business">Business profile</NavLink>
     <NavLink href="/settings/email">Email accounts</NavLink>
+    <NavLink href="/settings/billing">Invoices and proposals</NavLink>
   </nav>
   );
 }

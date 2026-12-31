@@ -17,10 +17,13 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   // Wide window so every browser time zone sees its whole week.
   const qs = new URLSearchParams({ from: new Date(start.getTime() - 86400_000).toISOString(), to: new Date(start.getTime() + 8 * 86400_000).toISOString() });
   if (tech) qs.set("technician", tech);
-  const [data, staff] = tenant ? await Promise.all([
+  const [data, staff, directory] = tenant ? await Promise.all([
     apiGet<{ items: Appointment[] }>(`/v1/tenants/${tenant}/appointments?${qs}`).catch(() => null),
     apiGet<{ items: { clerkUserId: string; role: string }[] }>(`/v1/tenants/${tenant}/staff`).catch(() => ({ items: [] })),
-  ]) : [null, { items: [] }];
+    apiGet<{ items: { assignmentKey: string; name: string }[] }>(`/v1/tenants/${tenant}/directory`).catch(() => ({ items: [] })),
+  ]) : [null, { items: [] }, { items: [] }];
+  const people = [...directory.items.map((d) => ({ key: d.assignmentKey, label: d.name })), ...staff.items.filter((m) => m.role === "technician" && !directory.items.some((d) => d.assignmentKey === m.clerkUserId)).map((m) => ({ key: m.clerkUserId, label: m.clerkUserId }))];
+  const nameOf = (k: string | null) => (k ? people.find((p) => p.key === k)?.label ?? k : "unassigned");
   const items = data?.items ?? [];
   // Local-first: the server runs on the office computer, so its local time zone is the office time zone unless configured.
   const tz = process.env.SINKUR_TIME_ZONE || undefined;
@@ -34,7 +37,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <div className="btn-group"><Link className="btn btn-secondary" href={nav(-1)}>← Previous week</Link><Link className="btn btn-secondary" href="/calendar">This week</Link><Link className="btn btn-secondary" href={nav(1)}>Next week →</Link></div>
         <form action="/calendar" className="jobs-status">
           <input type="hidden" name="week" value={ymd(start)} />
-          <select className="input" name="tech" defaultValue={tech ?? ""} aria-label="Technician"><option value="">Everyone</option>{staff.items.filter((m) => m.role === "technician").map((m) => <option key={m.clerkUserId}>{m.clerkUserId}</option>)}</select>
+          <select className="input" name="tech" defaultValue={tech ?? ""} aria-label="Technician"><option value="">Everyone</option>{people.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select>
           <button className="btn btn-secondary">Filter</button>
         </form>
       </div>
@@ -50,7 +53,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 <Link key={a.id} href={`/jobs/${a.jobId}`} className={`week-appt week-appt--${a.status}`}>
                   <strong>{time(a.startsAt)} – {time(a.endsAt)}</strong>
                   <span>{a.customer}{a.jobRef ? ` · WO ${a.jobRef}` : ""}</span>
-                  <small>{KINDS[a.kind] ?? a.kind}{a.technicianClerkUserId ? ` · ${a.technicianClerkUserId}` : " · unassigned"}{a.address ? ` · ${displayAddress(a.address)}` : ""}</small>
+                  <small>{KINDS[a.kind] ?? a.kind}{` · ${nameOf(a.technicianClerkUserId)}`}{a.address ? ` · ${displayAddress(a.address)}` : ""}</small>
                 </Link>
               )) : <p className="week-empty">No appointments</p>}
             </section>
