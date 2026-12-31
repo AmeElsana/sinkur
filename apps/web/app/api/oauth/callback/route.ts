@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (url.searchParams.get("error")) return back("error=" + encodeURIComponent(url.searchParams.get("error") === "access_denied" ? "Sign-in was cancelled." : "The provider did not complete sign-in."));
   if (!tenant || !state || !code) return back("error=" + encodeURIComponent("Sign-in response was incomplete."));
   try {
-    const res = await fetch(`${base}/v1/tenants/${tenant}/mail-accounts/oauth/complete`, { method: "POST", headers: apiHeaders("admin"), body: JSON.stringify({ state, code }), cache: "no-store" });
+    const res = await fetch(`${base}/v1/tenants/${tenant}/mail-accounts/oauth/complete`, { method: "POST", headers: (await apiHeaders("admin")), body: JSON.stringify({ state, code }), cache: "no-store" });
     const body = (await res.json().catch(() => ({}))) as { message?: string; account?: { address: string } };
     if (!res.ok) return back("error=" + encodeURIComponent(body.message ?? "Sign-in could not be completed."));
     return back("connected=" + encodeURIComponent(body.account?.address ?? ""));

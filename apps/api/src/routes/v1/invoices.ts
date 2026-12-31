@@ -4,7 +4,8 @@ import { proposalCheckForJob } from "../../lib/proposal-policy.js";
 import { and, desc, eq, ilike, lt, or } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import { invoiceLines, invoices, jobAssignments, jobScopeLines, jobs } from "@sinkur/db";
-import { requireDispatcher } from "../../plugins/tenant-auth.js";
+import { requireDispatcher, requirePermission } from "../../plugins/tenant-auth.js";
+const canFinalize = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "billing.finalize", requireDispatcher);
 import type { RequestAuth } from "../../types/auth.js";
 import { recordTimeline } from "../../lib/timeline.js";
 import { withIdempotency } from "../../lib/idempotency.js";
@@ -211,7 +212,7 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
   app.post<{ Params: { tenantId: string; invoiceId: string } }>(
     "/v1/tenants/:tenantId/invoices/:invoiceId/issue",
     async (request, reply) => {
-      if (!requireDispatcher(request.auth)) {
+      if (!canFinalize(request.auth)) {
         return reply.status(403).send({ error: "forbidden" });
       }
       const { tenantId, invoiceId } = request.params;

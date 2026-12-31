@@ -17,7 +17,7 @@ async function forward(request: Request, ctx: Context) {
   const body = await request.text();
   if (Buffer.byteLength(body) > 64 * 1024) return Response.json({ error: "too_large" }, { status: 413 });
   try {
-    const res = await fetch(`${base}/v1/tenants/${tenant}/records/${action.join("/")}`, { method: request.method, headers: apiHeaders(), body: body || "{}", cache: "no-store" });
+    const res = await fetch(`${base}/v1/tenants/${tenant}/records/${action.join("/")}`, { method: request.method, headers: (await apiHeaders()), body: body || "{}", cache: "no-store" });
     return new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json" } });
   } catch {
     return Response.json({ error: "api_unavailable" }, { status: 502 });

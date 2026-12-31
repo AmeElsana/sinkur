@@ -141,6 +141,20 @@
       "when": 1733328000000,
       "tag": "0019_agreement_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1733414400000,
+      "tag": "0020_local_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1733414421000,
+      "tag": "0021_security_settings",
+      "breakpoints": true
     }
   ]
 }

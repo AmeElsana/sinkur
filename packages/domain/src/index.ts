@@ -4,3 +4,4 @@ export * from "./extract/address.js";
 export * from "./extract/records.js";
 export * from "./operations/today.js";
 export * from "./financial/rules.js";
+export * from "./security/permissions.js";

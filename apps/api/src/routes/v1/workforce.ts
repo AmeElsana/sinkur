@@ -2,7 +2,9 @@ import type { FastifyInstance } from "fastify";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { agreementOccurrences, agreements, appointments, businessProfiles, customers, documentTemplates, invoiceLines, invoiceNumbering, invoices, jobAssignments, jobs, properties, staffProfiles, tasks, type Availability, type Db, type TemplateContent } from "@sinkur/db";
 import { TRADES, isTradeId, occurrences, validManualNumber, validSchedule } from "@sinkur/domain";
-import { requireAdmin, requireDispatcher } from "../../plugins/tenant-auth.js";
+import { requireAdmin, requireDispatcher, requirePermission } from "../../plugins/tenant-auth.js";
+const canSchedule = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "schedule.manage", requireDispatcher);
+const canFinalize = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "billing.finalize", requireDispatcher);
 import { recordTimeline } from "../../lib/timeline.js";
 import { invoiceNumberFree, peekInvoiceNumber } from "../../lib/invoice-numbering.js";
 import { proposalCheckForJob, proposalPolicy } from "../../lib/proposal-policy.js";
@@ -71,7 +73,7 @@ export async function registerWorkforce(app: FastifyInstance, db: Db) {
 
   // A person may type a number on a draft (for example to continue a paper book). It is kept on finalize.
   app.put<{ Params: T & { id: string }; Body: { number?: unknown } }>(P + "/invoices/:id/number", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canFinalize(req.auth)) return reply.code(403).send({ error: "forbidden" });
     if (!uuid.test(req.params.id)) return reply.code(404).send({ error: "not_found" });
     const [inv] = await db.select().from(invoices).where(and(eq(invoices.tenantId, req.params.tenantId), eq(invoices.id, req.params.id)));
     if (!inv) return reply.code(404).send({ error: "not_found" });
@@ -294,7 +296,7 @@ export async function registerWorkforce(app: FastifyInstance, db: Db) {
     return { items: rows.map((r) => ({ ...agreementView(r.a, today, horizon), customer: r.customer })) };
   });
   app.post<{ Params: T; Body: Record<string, unknown> }>(P + "/agreements", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canSchedule(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const v = validAgreement(req.body ?? {}, false);
     if (!v.ok) return reply.code(400).send({ error: v.error });
     const [c] = await db.select({ id: customers.id }).from(customers).where(and(eq(customers.tenantId, req.params.tenantId), eq(customers.id, v.value.customerId as string)));
@@ -305,7 +307,7 @@ export async function registerWorkforce(app: FastifyInstance, db: Db) {
     return reply.code(201).send({ agreement: row });
   });
   app.patch<{ Params: T & { id: string }; Body: Record<string, unknown> & { version?: number } }>(P + "/agreements/:id", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canSchedule(req.auth)) return reply.code(403).send({ error: "forbidden" });
     if (!uuid.test(req.params.id)) return reply.code(404).send({ error: "not_found" });
     const { version, ...rest } = req.body ?? {};
     if ("customerId" in rest) return reply.code(400).send({ error: "customer_immutable" });
@@ -336,7 +338,7 @@ export async function registerWorkforce(app: FastifyInstance, db: Db) {
    * and are never sent.
    */
   app.post<{ Params: T; Body: { through?: string; agreementId?: string; dryRun?: boolean } }>(P + "/agreements/generate", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canSchedule(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const { tenantId } = req.params;
     const through = req.body?.through && day.test(req.body.through) ? req.body.through : new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
     if (Date.parse(through) - Date.now() > 400 * 86400_000) return reply.code(400).send({ error: "too_far_ahead" });

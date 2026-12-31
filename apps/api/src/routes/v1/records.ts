@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { customers, extractedRecords, extractionRules, jobs, mailboxMessages, properties, tasks, timelineEvents, type Db } from "@sinkur/db";
 import { isTerminal, normalizeUnit, type JobStatus } from "@sinkur/domain";
-import { requireDispatcher } from "../../plugins/tenant-auth.js";
+import { requireDispatcher, requirePermission } from "../../plugins/tenant-auth.js";
+const canReview = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "records.review", requireDispatcher);
 import { recordTimeline } from "../../lib/timeline.js";
 import { refreshCustomerSearchVector } from "../../lib/customer-search.js";
 
@@ -146,7 +147,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
 
   // Inline corrections. Optimistic locking by version; history goes to the timeline; null restores the extracted value.
   app.patch<{ Params: Params; Body: { version?: number; corrections?: Record<string, unknown> } }>(root + "/:id", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const r = await load(req.params.tenantId, req.params.id);
     if (!r) return reply.code(404).send({ error: "not_found" });
     const changes = req.body?.corrections;
@@ -233,7 +234,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
   }
 
   app.post<{ Params: Params; Body: { customerId?: string; jobId?: string; createJob?: boolean } }>(root + "/:id/accept", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const r = await load(req.params.tenantId, req.params.id);
     if (!r) return reply.code(404).send({ error: "not_found" });
     for (const k of ["customerId", "jobId"] as const) if (req.body?.[k] !== undefined && (typeof req.body[k] !== "string" || !uuid.test(req.body[k]!))) return reply.code(400).send({ error: "invalid_" + k });
@@ -249,7 +250,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
   };
   for (const [action, t] of Object.entries(transitions)) {
     app.post<{ Params: Params; Body: { reason?: string } }>(`${root}/:id/${action}`, async (req, reply) => {
-      if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+      if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
       const r = await load(req.params.tenantId, req.params.id);
       if (!r) return reply.code(404).send({ error: "not_found" });
       if (!t.from.includes(r.status)) return reply.code(409).send({ error: "invalid_state", status: r.status });
@@ -262,7 +263,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
 
   // Merge: this record is the same work as another; it becomes a linked duplicate (restorable).
   app.post<{ Params: Params; Body: { intoId?: string } }>(root + "/:id/merge", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const r = await load(req.params.tenantId, req.params.id);
     const into = req.body?.intoId ? await load(req.params.tenantId, req.body.intoId) : null;
     if (!r || !into || into.id === r.id) return reply.code(404).send({ error: "not_found" });
@@ -276,7 +277,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
 
   // Split: one email covers two units or jobs; create a second record for the other unit.
   app.post<{ Params: Params; Body: { unit?: string; scope?: string } }>(root + "/:id/split", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const r = await load(req.params.tenantId, req.params.id);
     if (!r) return reply.code(404).send({ error: "not_found" });
     const unit = normalizeUnit(typeof req.body?.unit === "string" ? req.body.unit : "");
@@ -290,7 +291,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
 
   // Move correspondence to a different job (wrong job match).
   app.post<{ Params: Params; Body: { jobId?: string } }>(root + "/:id/move", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const r = await load(req.params.tenantId, req.params.id);
     if (!r) return reply.code(404).send({ error: "not_found" });
     if (!req.body?.jobId || !uuid.test(req.body.jobId)) return reply.code(400).send({ error: "invalid_jobId" });
@@ -305,7 +306,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
 
   // "Fix once or remember": a rule for this sender applies to future mail and to records still awaiting review.
   app.post<{ Params: Params; Body: { scope?: "sender_email" | "sender_domain"; classification?: "business" | "personal" | "marketing"; ignore?: boolean; customerId?: string } }>(root + "/:id/remember", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const r = await load(req.params.tenantId, req.params.id);
     if (!r || !r.senderEmail) return reply.code(404).send({ error: "not_found" });
     const scope = req.body?.scope === "sender_domain" ? "sender_domain" : "sender_email";
@@ -332,7 +333,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
   });
 
   app.delete<{ Params: Params }>("/v1/tenants/:tenantId/extraction-rules/:id", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     if (!uuid.test(req.params.id)) return reply.code(404).send({ error: "not_found" });
     const [row] = await db.update(extractionRules).set({ revokedAt: new Date() }).where(and(eq(extractionRules.tenantId, req.params.tenantId), eq(extractionRules.id, req.params.id), isNull(extractionRules.revokedAt))).returning();
     return row ? { rule: row } : reply.code(404).send({ error: "not_found" });
@@ -345,7 +346,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
 
   // Safe bulk actions: reject/ignore anything; accept only plain requests with no warnings and no money.
   app.post<{ Params: Params; Body: { ids?: string[]; action?: "accept" | "reject" } }>(root + "/bulk", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canReview(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const ids = req.body?.ids;
     const action = req.body?.action;
     if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !ids.every((i) => typeof i === "string" && uuid.test(i)) || (action !== "accept" && action !== "reject")) return reply.code(400).send({ error: "invalid_bulk" });

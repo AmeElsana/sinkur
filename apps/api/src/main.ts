@@ -19,6 +19,8 @@ import { registerMailAccounts } from "./routes/v1/mail-accounts.js";
 import { registerRecords } from "./routes/v1/records.js";
 import { registerOperations } from "./routes/v1/operations.js";
 import { registerWorkforce } from "./routes/v1/workforce.js";
+import { registerAccounts } from "./routes/v1/accounts.js";
+import { registerSecurity } from "./routes/v1/security.js";
 import { startMailScheduler } from "./lib/mail/accounts.js";
 import { registerInvoiceRoutes } from "./routes/v1/invoices.js";
 import { registerEstimateRoutes } from "./routes/v1/estimates.js";
@@ -60,6 +62,8 @@ async function buildServer() {
   await registerRecords(app, db);
   await registerOperations(app, db);
   await registerWorkforce(app, db);
+  await registerAccounts(app, db);
+  await registerSecurity(app, db);
   await registerInvoiceRoutes(app, db);
   await registerEstimateRoutes(app, db);
   await registerMembershipRoutes(app, db);

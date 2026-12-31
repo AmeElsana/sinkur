@@ -1,7 +1,8 @@
+import { appDataDir } from "./data-dir.js";
 import { execFile } from "node:child_process";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile, chmod } from "node:fs/promises";
-import { homedir, platform } from "node:os";
+import { platform } from "node:os";
 import { join } from "node:path";
 
 /**
@@ -130,11 +131,7 @@ export class EncryptedFileStore implements CredentialStore {
 }
 
 function dataDir() {
-  if (process.env.SINKUR_DATA_DIR) return join(process.env.SINKUR_DATA_DIR, "credentials");
-  const home = homedir();
-  if (platform() === "win32") return join(process.env.APPDATA ?? join(home, "AppData", "Roaming"), "Sinkur", "credentials");
-  if (platform() === "darwin") return join(home, "Library", "Application Support", "Sinkur", "credentials");
-  return join(process.env.XDG_DATA_HOME ?? join(home, ".local", "share"), "sinkur", "credentials");
+  return join(appDataDir(), "credentials");
 }
 
 let cached: CredentialStore | null = null;

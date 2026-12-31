@@ -649,3 +649,10 @@ textarea.input { resize: vertical; }
 .person-trades > div { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-weight: 400; }
 .person-hours > div { display: grid; grid-template-columns: 80px 120px 120px; gap: var(--space-2); align-items: center; font-weight: 400; margin-top: var(--space-1); }
 .crew-suggestions { margin-top: var(--space-3); font-size: 0.8125rem; } .crew-suggestions summary { cursor: pointer; font-weight: 600; }
+
+/* Sign in */
+.login-shell { min-height: 100vh; display: grid; place-items: center; background: var(--surface-muted); padding: var(--space-4); }
+.login-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); padding: var(--space-6); }
+.login-brand { font-weight: 700; margin: 0 0 var(--space-4); }
+.login-title { font-size: 1.25rem; margin: 0; }
+.sidebar-account { margin-top: auto; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); font-size: 0.8125rem; display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }

@@ -12,7 +12,7 @@ async function forward(request:Request,ctx:Context){
     try{
       const body=await request.text();
       if(Buffer.byteLength(body)>32*1024*1024)return Response.json({error:"too_large"},{status:413});
-      const res=await fetch(`${base}/v1/tenants/${tenant}/email-workspace/${action.join("/")}`,{method:request.method,headers:apiHeaders(),body:body||"{}",cache:"no-store"});
+      const res=await fetch(`${base}/v1/tenants/${tenant}/email-workspace/${action.join("/")}`,{method:request.method,headers:(await apiHeaders()),body:body||"{}",cache:"no-store"});
       return new Response(await res.text(),{status:res.status,headers:{"content-type":"application/json"}});
     }catch{return Response.json({error:"api_unavailable"},{status:502});}
   }

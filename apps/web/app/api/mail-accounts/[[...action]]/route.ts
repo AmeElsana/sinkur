@@ -28,7 +28,7 @@ async function forward(request: Request, ctx: Context) {
     body = JSON.stringify({ ...parsed, redirectUri: `http://${host}/api/oauth/callback` });
   }
   try {
-    const res = await fetch(`${base}/v1/tenants/${tenant}/mail-accounts/${action.join("/")}`, { method: request.method, headers: apiHeaders("admin"), body: body ?? (request.method === "DELETE" ? undefined : "{}"), cache: "no-store" });
+    const res = await fetch(`${base}/v1/tenants/${tenant}/mail-accounts/${action.join("/")}`, { method: request.method, headers: (await apiHeaders("admin")), body: body ?? (request.method === "DELETE" ? undefined : "{}"), cache: "no-store" });
     return new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json" } });
   } catch {
     return Response.json({ error: "api_unavailable" }, { status: 502 });

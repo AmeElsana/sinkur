@@ -2,7 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { and, asc, desc, eq, gt, gte, ilike, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { appointments, businessProfiles, customers, extractedRecords, fieldCopilotReports, jobs, properties, savedViews, staffMemberships, tasks, userPreferences, type Db } from "@sinkur/db";
 import { isTerminal, isTradeId, normalizeModules, sortTasks, todayPreset, type JobStatus, type TradeId } from "@sinkur/domain";
-import { requireDispatcher } from "../../plugins/tenant-auth.js";
+import { requireDispatcher, requirePermission } from "../../plugins/tenant-auth.js";
+const canSchedule = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "schedule.manage", requireDispatcher);
 import { recordTimeline } from "../../lib/timeline.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -167,7 +168,7 @@ export async function registerOperations(app: FastifyInstance, db: Db) {
   };
 
   app.post<{ Params: T & { jobId: string }; Body: Record<string, unknown> }>(P + "/jobs/:jobId/appointments", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canSchedule(req.auth)) return reply.code(403).send({ error: "forbidden" });
     const job = await jobIn(req.params.tenantId, req.params.jobId);
     if (!job) return reply.code(404).send({ error: "job_not_found" });
     if (job.status === "canceled") return reply.code(409).send({ error: "job_canceled", message: "This job is canceled. Restore it before booking visits." });
@@ -182,7 +183,7 @@ export async function registerOperations(app: FastifyInstance, db: Db) {
   });
 
   app.patch<{ Params: T & { id: string }; Body: Record<string, unknown> & { version?: number } }>(P + "/appointments/:id", async (req, reply) => {
-    if (!requireDispatcher(req.auth)) return reply.code(403).send({ error: "forbidden" });
+    if (!canSchedule(req.auth)) return reply.code(403).send({ error: "forbidden" });
     if (!uuid.test(req.params.id)) return reply.code(404).send({ error: "not_found" });
     const [a] = await db.select().from(appointments).where(and(eq(appointments.tenantId, req.params.tenantId), eq(appointments.id, req.params.id)));
     if (!a) return reply.code(404).send({ error: "not_found" });

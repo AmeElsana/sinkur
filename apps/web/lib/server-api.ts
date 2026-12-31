@@ -1,14 +1,10 @@
+import { redirect } from "next/navigation";
+import { identityHeaders, type DevRole } from "./session";
 const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
-export function devAuthHeaders(role: "dispatcher" | "technician" | "admin" = "dispatcher") {
-  const clerkUserId =
-    role === "technician"
-      ? (process.env.DEV_TECHNICIAN_CLERK_USER_ID ?? "tech_pilot_1")
-      : (process.env.DEV_CLERK_USER_ID ?? "user_bootstrap_admin");
-  return {
-    "x-clerk-user-id": clerkUserId,
-    "x-role": role,
-  };
+/** @deprecated use identityHeaders; kept for callers that still import it. */
+export async function devAuthHeaders(role: DevRole = "dispatcher") {
+  return identityHeaders(role);
 }
 
 export async function apiGet<T>(
@@ -16,9 +12,11 @@ export async function apiGet<T>(
   role: "dispatcher" | "technician" | "admin" = "dispatcher",
 ): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
-    headers: devAuthHeaders(role),
+    headers: await identityHeaders(role),
     cache: "no-store",
   });
+  // An expired or missing session sends the person to sign in.
+  if (res.status === 401) redirect("/login");
   if (!res.ok) {
     throw new Error(`API ${res.status}: ${path}`);
   }

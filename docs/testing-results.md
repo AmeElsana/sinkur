@@ -2,6 +2,38 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phase 7a: accounts, roles, network access and backups (2026-12-31)
+
+| Check | Result |
+| --- | --- |
+| Migrations 0020 (local_users, auth_sessions) and 0021 (security_settings, backup_runs) | Pass, additive only |
+| `pnpm typecheck` | Pass |
+| Domain unit tests | 33/33. Adds role presets, overrides, and the rule that an owner cannot lose user management. |
+| API unit tests | 43/43 |
+| API integration tests | 55/55. Adds `security-accounts.test.ts` (two throwaway businesses). See the list after this table. |
+| Web production build | Pass |
+| Playwright `@smoke` | 22/22. Adds `smoke-security.spec.ts`. |
+| `e2e/accounts.spec.ts` | 1/1 against a second web instance in local-accounts mode on a throwaway business. Covers first owner, adding a technician, forced password change, field-only navigation, refused admin page and sign-out. |
+
+`security-accounts.test.ts` covers:
+
+- Exactly one owner under concurrent first-run setup. Setup is refused from another computer.
+- Weak passwords are refused.
+- Lock-out after 5 wrong passwords, then unlock.
+- Unknown accounts get the same answer as wrong passwords.
+- Presets: technician, accountant, and dispatcher with an added permission.
+- An unauthorized employee is refused users, backups, records, numbering and security.
+- Revoking a permission takes effect at once.
+- A turned-off account is signed out.
+- The last owner cannot be demoted or turned off.
+- A session works only for its own business.
+- Network requests are refused while network access is off. The development identity is never trusted over the network.
+- Network access cannot be turned on remotely, and restores are local only.
+- Backup then restore gives exact data back for that business only.
+- Tampered and truncated files are rejected without changes. A backup from the wrong business is refused.
+- The automatic pre-restore backup undoes a restore.
+- API backup create/list/download; restore requires confirmation; path traversal is refused.
+
 ## Phase 6 — workforce and financial, 2026-12-31
 
 | Check | Result |

@@ -15,7 +15,7 @@ async function forward(request:Request,ctx:Context){
  try{
   const body=write?await request.text():undefined;
   if(body&&Buffer.byteLength(body)>7*1024*1024)return Response.json({error:"Report too large"},{status:413});
-  const res=await fetch(`${base}/v1/tenants/${tenant}/field-copilot/${action.join("/")}`,{method:request.method,headers:apiHeaders(role),body,cache:"no-store"});
+  const res=await fetch(`${base}/v1/tenants/${tenant}/field-copilot/${action.join("/")}`,{method:request.method,headers:(await apiHeaders(role)),body,cache:"no-store"});
   return new Response(await res.text(),{status:res.status,headers:{"content-type":"application/json","cache-control":"no-store"}});
  }catch{return Response.json({error:"API unavailable"},{status:502});}
 }
