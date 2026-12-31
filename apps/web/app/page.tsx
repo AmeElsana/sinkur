@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { apiGet } from "@/lib/server-api";
-import { Today, type ReviewSummary, type Workspace } from "./today";
+import { Today, type MailSummary, type ReviewSummary, type Workspace } from "./today";
 import "./today.css";
 
 export const dynamic = "force-dynamic";
@@ -34,15 +34,20 @@ export default async function HomePage() {
   }
   let workspace: Workspace | null = null;
   let review: ReviewSummary | null = null;
+  let mail: MailSummary | null = null;
   const tenant = process.env.DEV_TENANT_ID;
   if (tenant) {
-    [workspace, review] = await Promise.all([
+    let accounts: { accounts: { status: string; lastSuccessAt: string | null; lastError: string | null }[] } | null;
+    [workspace, review, accounts] = await Promise.all([
       // The calendar remains navigable while dispatch is offline.
       apiGet<Workspace>(`/v1/tenants/${tenant}/today`).catch(() => null),
       apiGet<ReviewSummary>(`/v1/tenants/${tenant}/review/summary`).catch(() => null),
+      apiGet<{ accounts: { status: string; lastSuccessAt: string | null; lastError: string | null }[] }>(`/v1/tenants/${tenant}/mail-accounts`).catch(() => null),
     ]);
+    const live = accounts?.accounts.filter((a) => a.status !== "disconnected") ?? [];
+    mail = accounts ? { accounts: live.length, attention: live.filter((a) => a.status === "needs_reauth" || a.lastError).length, lastSuccessAt: live.map((a) => a.lastSuccessAt).filter((x): x is string => Boolean(x)).sort().at(-1) ?? null } : null;
   }
   const briefing = await writeBriefing(workspace?.followups.length ?? 0);
-  return <Today workspace={workspace} briefing={briefing} review={review}
+  return <Today workspace={workspace} briefing={briefing} review={review} mail={mail}
     technician={process.env.DEV_TECHNICIAN_CLERK_USER_ID ?? "tech_pilot_1"} />;
 }

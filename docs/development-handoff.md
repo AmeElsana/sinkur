@@ -32,6 +32,14 @@ cd apps/web && npx next build && npx next start --hostname 127.0.0.1 --port 3000
 
 End users start with `Start-Sinkur.cmd` / `Start-Sinkur.command` / `start-sinkur.sh` (see `START-HERE.md`), which runs an embedded PostgreSQL in the user data directory.
 
+## Mail sync in development
+
+- `SINKUR_ENABLE_FIXTURE_MAIL=1 SINKUR_MAIL_FIXTURE_DIR=<dir>` enables synthetic mailboxes (`<dir>/<address>/*.eml`).
+- `SINKUR_CREDENTIAL_STORE=file|memory` and `SINKUR_DATA_DIR=<dir>` keep test credentials out of the real keychain.
+- `SINKUR_MAIL_SCHEDULER=0` disables background sync; `SINKUR_MAIL_TICK_MS` changes the tick (default 30 s).
+- The integration suite needs `SINKUR_MAIL_FIXTURE_DIR` exported in the test shell, with the same value the API uses.
+- OAuth client registration: `docs/oauth-setup.md`.
+
 ## Testing
 
 ```bash
@@ -47,4 +55,4 @@ Run Playwright smoke tests against `next start`, not `next dev`: file-upload spe
 
 ## Next action
 
-Phase 2: email account connections (Gmail API / Microsoft Graph read-only OAuth, IMAP fallback), background sync scheduler with checkpoints and progressive history.
+Phase 3: deterministic extraction of work orders, properties/units, contacts, dates, estimates/invoices from synced mail and attachments into reviewable records, with the safety rules (authorization limits are not invoice amounts; requests are not completions; deadlines are not original dates; ambiguous mail never implies payment).

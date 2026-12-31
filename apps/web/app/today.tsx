@@ -66,7 +66,9 @@ function Followup({ job, technician, selected }: { job: Job; technician: string;
 }
 
 export type ReviewSummary = { count: number; urgent: number; high: number };
-export function Today({ workspace, briefing, technician, review = null }: { workspace: Workspace | null; briefing: string | null; technician: string; review?: ReviewSummary | null }) {
+export type MailSummary = { accounts: number; lastSuccessAt: string | null; attention: number };
+function since(iso: string | null) { if (!iso) return "not yet"; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
+export function Today({ workspace, briefing, technician, review = null, mail = null }: { workspace: Workspace | null; briefing: string | null; technician: string; review?: ReviewSummary | null; mail?: MailSummary | null }) {
   const [now, setNow] = useState<Date | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -100,7 +102,8 @@ export function Today({ workspace, briefing, technician, review = null }: { work
         : <p>All open jobs have been scheduled.</p>}</div></section>
     {review && review.count > 0 && <section className="dispatch-brief review-notice" aria-label="Needs review"><div><p className="kicker">Needs review</p>
       <Link href="/review">{review.count} {review.count === 1 ? "item needs" : "items need"} your confirmation{review.urgent ? ` · ${review.urgent} urgent` : ""} <span aria-hidden="true">→</span></Link></div></section>}
-    <section className="dispatch-brief"><div><p className="kicker">Project inbox</p><Link href="/email-workspace">Digest work orders, review receipts, and track project progress →</Link></div></section>
+    <section className="dispatch-brief"><div><p className="kicker">Project inbox</p><Link href="/email-workspace">Digest work orders, review receipts, and track project progress →</Link>
+      <p className="mail-sync-line">{!mail || !mail.accounts ? <Link href="/settings/email">Connect business email</Link> : mail.attention ? <Link href="/settings/email">{mail.attention} email {mail.attention === 1 ? "account needs" : "accounts need"} attention</Link> : <>Email synced {now ? since(mail.lastSuccessAt) : ""} · {mail.accounts} {mail.accounts === 1 ? "account" : "accounts"}</>}</p></div></section>
     <div className="today-columns"><section className="schedule-sheet" aria-labelledby="schedule-title">
       <div className="section-heading"><h2 id="schedule-title">Schedule</h2><span>{days.length > 0 && format(days[0], {month:"short", day:"numeric"}) + " – " + format(days[6], {month:"short", day:"numeric"})}</span></div>
       <div className="week-strip" aria-label="Select schedule day">{days.map((day, i) => <button key={day.getTime()} aria-pressed={i === index} aria-label={format(day,{dateStyle:"full"})} onClick={() => setPicked(day.getTime())}>

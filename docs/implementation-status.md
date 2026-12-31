@@ -22,7 +22,7 @@ Branch: `feature/sinkur-implementation`. See [testing-results.md](testing-result
 | Phase | Status | Summary |
 | --- | --- | --- |
 | 1. Onboarding and navigation | Verified | Business profile (multiple trades, team size, optional contact details) as setup step one; email optional with "Skip email for now and open dashboard"; editable at Settings → Business profile; Needs review page; conditional Today notice with urgent count; navigation grouped into Office / Email & imports / Insights / Field / Settings; advanced import (`/setup?import=…`) preserved; invoice reference search. |
-| 2. Email connection and sync | Not started | |
+| 2. Email connection and sync | Implemented; live Google/Microsoft sign-in externally blocked | Account registry (multiple accounts, Gmail / Microsoft Graph / IMAP / synthetic); read-only PKCE loopback OAuth with refresh and rotation; refresh tokens and IMAP passwords in the OS credential store; five-minute background scheduler with leases (restart-safe), exponential backoff, Retry-After handling; per-page checkpoints; progressive history 7 → 30 → 90 days, then all history on request; cross-inbox de-duplication; Sync now / pause / resume / disconnect / reconnect; last-sync indicator on Today and in Settings → Email accounts. Gmail and Graph adapters are verified against synthetic API responses only. Live use needs the publisher-registered OAuth clients described in `docs/oauth-setup.md`. |
 | 3. Email and document intelligence | Not started | |
 | 4. Review and correction engine | Not started | |
 | 5. Operational experience | Not started | |

@@ -113,3 +113,4 @@
 
 .review-notice { background: var(--warning-muted); color: var(--text-primary); border: 1px solid #fde68a; }
 .review-notice .kicker { color: var(--warning); }
+.mail-sync-line { margin-top: 6px !important; font-size: .8125rem; color: #c2c5bb; }

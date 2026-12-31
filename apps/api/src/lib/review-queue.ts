@@ -58,7 +58,8 @@ export async function reviewItems(db: Db, tenantId: string, extra: ReviewItem[] 
     });
   }
   const byAccount = new Map<string, typeof messages>();
-  for (const m of messages) byAccount.set(m.mailboxAddress, [...(byAccount.get(m.mailboxAddress) ?? []), m]);
+  // A message that also arrived through another connected inbox is reviewed once, under the first inbox.
+  for (const m of messages) if (!m.duplicateOfId) byAccount.set(m.mailboxAddress, [...(byAccount.get(m.mailboxAddress) ?? []), m]);
   for (const [account, list] of byAccount) {
     for (const c of analyzeMailbox(list)) {
       if (c.publishedJobId || c.confidence !== "review") continue;

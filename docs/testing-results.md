@@ -2,6 +2,25 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phase 2 — email connection and sync, 2026-12-31
+
+| Check | Result |
+| --- | --- |
+| Migration 0015 (`mail_accounts`, `mail_sync_runs`, message account/duplicate columns) | Pass |
+| `pnpm typecheck` | Pass |
+| API unit tests | 40/40 pass. Adds the Gmail and Graph adapters against synthetic API responses (paging, spam/promotions exclusion, 401/429/quota-403 mapping, Retry-After, history and delta expiry, continuation-host guard), PKCE/state handling, invalid_grant → reconnect, history stage rules, backoff, loopback-redirect guard, encrypted credential file round trip, and reset of unreadable checkpoints. |
+| API integration tests | 36/36 pass. Adds the engine against the real database (progressive history, interrupted import resume, restart lease recovery, expired sign-in, rate limit, same email in two inboxes, new mail after import) and the HTTP lifecycle (connect, sync, pause, resume, disconnect, role checks, input validation). |
+| Web production build | Pass |
+| Playwright `@smoke` | 16/16 pass (adds `smoke-email-accounts.spec.ts`) |
+| Scheduler soak (35 s with the API running) | No server errors; no active accounts in an error state |
+
+Defects found and fixed during this phase:
+
+- The API crashed at startup because a shutdown hook was registered after `listen()`. The scheduler now stops on SIGINT/SIGTERM.
+- Synthetic accounts left behind by the engine test carried fake checkpoint tokens, so the live scheduler failed on them repeatedly. The fixture and IMAP adapters now treat any unreadable token as an expired checkpoint, so tracking restarts. The test also disconnects its accounts afterwards.
+
+Not verified: live Gmail, Microsoft 365 or IMAP servers. No credentials were available, and live accounts are out of scope without authorization.
+
 ## Phase 1 — onboarding and navigation, 2026-12-31
 
 | Check | Result |

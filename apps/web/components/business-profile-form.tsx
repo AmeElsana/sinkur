@@ -47,7 +47,7 @@ export function BusinessProfileForm({ data, mode }: { data: ProfileResponse; mod
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.message ?? result.error ?? "Could not save your business profile.");
       if (mode === "onboarding" && completeOnboarding) {
-        router.replace("/");
+        router.replace(emailSetup === "connect" ? "/settings/email" : "/");
         router.refresh();
         return;
       }
@@ -111,7 +111,7 @@ export function BusinessProfileForm({ data, mode }: { data: ProfileResponse; mod
       </label>
       {mode === "onboarding" ? (
         <div className="wizard-footer">
-          <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save("connect", false)}>
+          <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save("connect", true)}>
             {busy ? "Saving…" : "Save and connect email"}
           </button>
           <button className="btn" type="button" disabled={busy} onClick={() => void save("later", true)}>

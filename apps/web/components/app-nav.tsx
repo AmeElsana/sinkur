@@ -51,6 +51,7 @@ export function AppNav() {
     <NavLink href="/field-copilot">Field copilot</NavLink>
     <div className="app-nav-label">Settings</div>
     <NavLink href="/settings/business">Business profile</NavLink>
+    <NavLink href="/settings/email">Email accounts</NavLink>
   </nav>
   );
 }
