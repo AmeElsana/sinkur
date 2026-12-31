@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Db } from "@sinkur/db";
 import { requireDispatcher } from "../../plugins/tenant-auth.js";
-import { reviewItems, type ReviewItem } from "../../lib/review-queue.js";
+import { recordReviewItems, reviewItems, type ReviewItem } from "../../lib/review-queue.js";
 
 type Params = { tenantId: string };
 export type ReviewSourceProvider = (db: Db, tenantId: string) => Promise<ReviewItem[]>;
@@ -13,8 +13,9 @@ export function addReviewSource(provider: ReviewSourceProvider) {
 }
 
 async function collect(db: Db, tenantId: string) {
+  const records = await recordReviewItems(db, tenantId);
   const extra = (await Promise.all(providers.map((p) => p(db, tenantId)))).flat();
-  return reviewItems(db, tenantId, extra);
+  return reviewItems(db, tenantId, [...records.items, ...extra], records.sourceIds);
 }
 
 export async function registerReview(app: FastifyInstance, db: Db) {

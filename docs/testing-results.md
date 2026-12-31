@@ -2,6 +2,18 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phases 3–4 — extraction and review, 2026-12-31
+
+| Check | Result |
+| --- | --- |
+| Migration 0016 (`extracted_records`, `extraction_rules`, property unit keys) | Pass |
+| `pnpm typecheck` | Pass |
+| Domain unit tests | 20/20 pass. Covers date and money parsing; address and unit normalization; two apartments never merged; building-only addresses left uncertain; property management work order; homeowner request; forwarded duplicate (forward date not used as the order date); emergency; invoice with missing fields; NTE vs invoice total; NTE-only email gives no amount; requested vs completed; five ambiguous payment phrasings give no payment; clear remittance; personal and marketing filters; two jobs at one property; scope fallback. |
+| API unit tests | 40/40 pass |
+| API integration tests | 39/39 pass. Adds `records-review.test.ts`, which runs synthetic email through sync into records: a generated PDF work order; the same Message-ID in two inboxes; a forwarded copy collapsed as a duplicate; a revised work order linked as revision 2; a different unit kept separate and refused for merge; accept creating customer, unit property and unscheduled job; double accept refused; a completed job not reopened by a later email (conflict shown); a manual correction surviving a full-history re-sync; optimistic-lock conflict; reopen, reject and restore; a remembered domain rule applied to pending records; bulk accept refusing an invoice; technician denied. |
+| Web production build | Pass |
+| Playwright `@smoke` | 17/17 pass (adds `smoke-record-review.spec.ts`) |
+
 ## Phase 2 — email connection and sync, 2026-12-31
 
 | Check | Result |

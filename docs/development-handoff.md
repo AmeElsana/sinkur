@@ -55,4 +55,4 @@ Run Playwright smoke tests against `next start`, not `next dev`: file-upload spe
 
 ## Next action
 
-Phase 3: deterministic extraction of work orders, properties/units, contacts, dates, estimates/invoices from synced mail and attachments into reviewable records, with the safety rules (authorization limits are not invoice amounts; requests are not completions; deadlines are not original dates; ambiguous mail never implies payment).
+Phase 5: operations: modular Today with trade presets and a dismissible briefing, persistent tasks (completed below open), calendar with multiple appointments per job, list, tile and Kanban job views with saved filters, job correspondence and gallery, and the Property Book.
