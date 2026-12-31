@@ -2,6 +2,7 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { emailDocuments, mailboxMessages, type Db } from "@sinkur/db";
 import { parseMailboxMessage } from "../mailbox-analysis.js";
 import { digestFile } from "../email-digest.js";
+import { extractFromRaw } from "../extract-pipeline.js";
 
 export type IngestResult = { added: number; duplicate: boolean; crossAccountDuplicate: boolean; documentsWarning: boolean };
 
@@ -23,6 +24,11 @@ export async function ingestRawMessage(db: Db, input: { tenantId: string; accoun
     return { inserted, original };
   });
   if (!rows.inserted.length) return { added: 0, duplicate: true, crossAccountDuplicate: false, documentsWarning: false };
+  // Deterministic extraction into a reviewable record. A copy from another inbox shares the original's record.
+  if (!rows.original) {
+    try { await extractFromRaw(db, { tenantId: input.tenantId, sourceId: rows.inserted[0]!.id, account: input.account, raw: input.raw }); }
+    catch { /* extraction never blocks storing the message; it can be re-run */ }
+  }
   // Explicit invoices, receipts and work orders (and readable attachments) are also staged as documents. Document
   // fingerprints are unique per tenant, so a copy from another inbox does not create a second document.
   if (!rows.original && (/\b(?:invoice|receipt|work order|estimate|proposal)\b/i.test(parsed.subject) || parsed.attachmentNames.some((a) => /\.(?:pdf|txt|csv|docx|eml)$/i.test(a)))) {

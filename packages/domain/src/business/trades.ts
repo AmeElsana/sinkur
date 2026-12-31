@@ -36,7 +36,7 @@ export const TRADES: readonly TradeDefinition[] = [
   { id: "plumbing", label: "Plumbing", keywords: ["plumbing", "plumber", "leak", "drain", "clog", "faucet", "toilet", "water heater", "pipe", "valve", "sewer"] },
   { id: "electrical", label: "Electrical", keywords: ["electrical", "electrician", "outlet", "breaker", "wiring", "panel", "lighting", "switch", "gfci"] },
   { id: "hvac", label: "Heating and cooling", keywords: ["hvac", "furnace", "air conditioner", "air conditioning", "heat pump", "thermostat", "no heat", "no cooling", "compressor", "ductwork"] },
-  { id: "painting", label: "Painting", keywords: ["paint", "painting", "drywall", "patch", "primer", "touch up", "wall repair"] },
+  { id: "painting", label: "Painting", keywords: ["paint", "painting", "repaint", "drywall", "patch", "primer", "touch up", "wall repair"] },
   { id: "carpentry", label: "Carpentry", keywords: ["carpentry", "trim", "door", "framing", "deck", "stairs", "baseboard", "cabinet"] },
   { id: "flooring", label: "Flooring", keywords: ["flooring", "carpet", "laminate", "vinyl plank", "hardwood", "tile floor", "subfloor"] },
   { id: "roofing", label: "Roofing", keywords: ["roof", "roofing", "shingle", "gutter", "flashing", "roof leak"] },

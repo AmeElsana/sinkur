@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { docxText, splitMbox } from "./doc-text.js";
 
 export const kinds = ["work_order","receipt","update","invoice","unknown"] as const;
 export const statuses = ["not_started","in_progress","blocked","completed","canceled"] as const;
@@ -53,7 +54,7 @@ export function extract(source: Source) {
     progress:finalKind==="work_order"||finalKind==="update" ? progress:null, warning:source.warning??null};
 }
 const hash=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
-async function pdfText(bytes:Buffer) {
+export async function pdfText(bytes:Buffer) {
   const dir=await mkdtemp(join(tmpdir(),"sinkur-pdf-"));
   try {
     const path=join(dir,"input.pdf");
@@ -88,12 +89,15 @@ async function document(name:string,bytes:Buffer,subject:string,sender:string,co
   else if (/\.pdf$/i.test(name)||contentType==="application/pdf") {
     try { text=await pdfText(bytes); if(!text) warning="Scanned PDF or no readable text. Review manually."; }
     catch { warning="PDF text extraction failed. Verify the source and enter details manually."; }
+  } else if (/\.docx$/i.test(name)||contentType.includes("wordprocessingml")) {
+    text=docxText(bytes)??""; if(!text) warning="Word document could not be read. Review manually.";
   } else if (/\.(txt|csv)$/i.test(name)||contentType==="text/plain"||contentType==="text/csv") text=bytes.toString("utf8");
   else warning="Unsupported attachment; enter relevant details manually.";
   return extract({sourceName:name,subject,sender,text,fingerprint:hash(bytes),warning,sourceDate});
 }
-export async function digestFile(name:string,bytes:Buffer) {
+export async function digestFile(name:string,bytes:Buffer):Promise<ReturnType<typeof extract>[]> {
   if(bytes.length>maxFile) throw new Error("File exceeds 4 MB");
+  if(/\.mbox$/i.test(name)){const out=[];for(const [i,m] of splitMbox(bytes).slice(0,200).entries())out.push(...await digestFile(`${name}#${i+1}.eml`,m));return out;}
   if(!/\.eml$/i.test(name)) return [await document(name,bytes,name,"")];
   const mail=await simpleParser(bytes,{skipImageLinks:true,skipHtmlToText:false});
   const subject=mail.subject??name, sender=mail.from?.text??"";
