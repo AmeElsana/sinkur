@@ -42,3 +42,4 @@ Update this file in each implementation pull request. Record the date, phase, af
 | Date | Phase | Revision | Change | Tests | Next action |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | Recovery | `03e1540` | Fetched all branches, tags and PR refs. Checkpoints `5600c43`, `3994cf8` and `a79eca3` are not on GitHub (commit API returns 422); their features are rebuilt from this roadmap on `feature/sinkur-implementation`. Added `docs/implementation-status.md`, `docs/development-handoff.md` and `docs/testing-results.md`. | Baseline recorded in `docs/testing-results.md`. | Phase 1 onboarding. |
+| 2026-12-31 | 1 | feature branch | Business profile onboarding, optional email, Needs review page and Today notice, grouped navigation, editable profile, invoice reference search. | Typecheck, build, 26 unit, 27 integration, 15 smoke, browser walk-through. | Phase 2 email sync. |

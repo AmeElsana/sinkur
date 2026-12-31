@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, desc, eq, ilike, lt, or } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import { invoiceLines, invoices, jobAssignments, jobScopeLines, jobs } from "@sinkur/db";
 import { requireDispatcher } from "../../plugins/tenant-auth.js";
@@ -39,7 +39,7 @@ async function authorizeJobInvoiceRead(
 export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
   app.get<{
     Params: { tenantId: string };
-    Querystring: { status?: string; cursor?: string; limit?: string };
+    Querystring: { status?: string; cursor?: string; limit?: string; q?: string };
   }>("/v1/tenants/:tenantId/invoices", async (request, reply) => {
     if (!requireDispatcher(request.auth)) {
       return reply.status(403).send({ error: "forbidden" });
@@ -51,6 +51,12 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
 
     const conditions = [eq(invoices.tenantId, tenantId)];
     if (statusFilter) conditions.push(eq(invoices.status, statusFilter));
+    const q = request.query.q?.trim();
+    if (q) {
+      if (q.length > 80) return reply.status(400).send({ error: "invalid_query" });
+      // Reference search; LIKE wildcards in the query are matched literally.
+      conditions.push(ilike(invoices.legacyInvoiceRef, `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`));
+    }
     if (cursor) {
       conditions.push(
         or(

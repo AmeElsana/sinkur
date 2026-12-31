@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { apiGet } from "@/lib/server-api";
-import { Today, type Workspace } from "./today";
+import { Today, type ReviewSummary, type Workspace } from "./today";
 import "./today.css";
 
 export const dynamic = "force-dynamic";
@@ -33,15 +33,16 @@ export default async function HomePage() {
     if(state&&!state.completed)redirect("/setup");
   }
   let workspace: Workspace | null = null;
+  let review: ReviewSummary | null = null;
   const tenant = process.env.DEV_TENANT_ID;
   if (tenant) {
-    try {
-      workspace = await apiGet<Workspace>(`/v1/tenants/${tenant}/today`);
-    } catch {
+    [workspace, review] = await Promise.all([
       // The calendar remains navigable while dispatch is offline.
-    }
+      apiGet<Workspace>(`/v1/tenants/${tenant}/today`).catch(() => null),
+      apiGet<ReviewSummary>(`/v1/tenants/${tenant}/review/summary`).catch(() => null),
+    ]);
   }
   const briefing = await writeBriefing(workspace?.followups.length ?? 0);
-  return <Today workspace={workspace} briefing={briefing}
+  return <Today workspace={workspace} briefing={briefing} review={review}
     technician={process.env.DEV_TECHNICIAN_CLERK_USER_ID ?? "tech_pilot_1"} />;
 }

@@ -15,7 +15,8 @@ describe.runIf(Boolean(tenant&&process.env.RUN_INTEGRATION_TESTS))("dispatch ass
   const job1=await (await send(root+"/jobs",{customerId:customer.id,propertyId:customer.defaultPropertyId,type:"service_call"})).json();
   const job2=await (await send(root+"/jobs",{customerId:customer.id,propertyId:customer.defaultPropertyId,type:"service_call"})).json();
   for(const job of [job1,job2])expect((await send(prefix+"/requirements",{jobId:job.id,requiredSkills:["HVAC"],urgency:"urgent",durationMinutes:60})).status).toBe(200);
-  const scheduledAt=new Date(Date.now()+86400_000*1000).toISOString();
+  // Random far-future day so repeated runs against the same database do not overlap earlier bookings.
+  const scheduledAt=new Date(Date.now()+86400_000*(1000+Math.floor(Math.random()*20000))).toISOString();
   const request={jobId:job1.id,scheduledAt,technicianClerkUserId:tech};
   const rankings=await (await send(prefix+"/recommend",request)).json();
   expect(rankings.ranked.find((x:any)=>x.technicianClerkUserId===tech).eligible).toBe(true);

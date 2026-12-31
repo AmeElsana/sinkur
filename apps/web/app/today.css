@@ -111,3 +111,5 @@
 }
 
 
+.review-notice { background: var(--warning-muted); color: var(--text-primary); border: 1px solid #fde68a; }
+.review-notice .kicker { color: var(--warning); }

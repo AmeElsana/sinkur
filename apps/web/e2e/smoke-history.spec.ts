@@ -22,6 +22,6 @@ test("@smoke publishes historical job and source invoice into native directories
  await page.getByRole("button",{name:"Finish history review"}).click();
  await page.getByRole("button",{name:"Open Sinkur dashboard"}).click();
  await page.goto("/jobs?status=completed");await expect(page.getByRole("link",{name:ref,exact:true})).toBeVisible();
- await page.goto("/invoices");await page.getByRole("link",{name:inv,exact:true}).click();
+ await page.goto("/invoices?q="+encodeURIComponent(inv));await page.getByRole("link",{name:inv,exact:true}).click();
  await expect(page.getByText("$75.00",{exact:true})).toBeVisible();
 });

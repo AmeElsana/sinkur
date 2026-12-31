@@ -23,6 +23,7 @@ sudo -u postgres psql -c "CREATE ROLE sinkur LOGIN PASSWORD 'sinkur' CREATEDB;" 
 
 ```bash
 pnpm install --frozen-lockfile
+set -a; . ./.env; set +a   # db:migrate does not read .env by itself
 pnpm db:migrate
 pnpm db:bootstrap        # prints {"tenantId": ...}; put it in DEV_TENANT_ID in .env
 pnpm --filter @sinkur/api start
@@ -46,4 +47,4 @@ Run Playwright smoke tests against `next start`, not `next dev`: file-upload spe
 
 ## Next action
 
-Implement Phase 1 (business profile onboarding, Needs Review page, conditional Today review notice) on the feature branch.
+Phase 2: email account connections (Gmail API / Microsoft Graph read-only OAuth, IMAP fallback), background sync scheduler with checkpoints and progressive history.

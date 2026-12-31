@@ -65,7 +65,8 @@ function Followup({ job, technician, selected }: { job: Job; technician: string;
   </li>;
 }
 
-export function Today({ workspace, briefing, technician }: { workspace: Workspace | null; briefing: string | null; technician: string }) {
+export type ReviewSummary = { count: number; urgent: number; high: number };
+export function Today({ workspace, briefing, technician, review = null }: { workspace: Workspace | null; briefing: string | null; technician: string; review?: ReviewSummary | null }) {
   const [now, setNow] = useState<Date | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -97,6 +98,8 @@ export function Today({ workspace, briefing, technician }: { workspace: Workspac
       {!workspace ? <p>Dispatch data is unavailable. <button className="retry" onClick={() => router.refresh()}>Retry</button></p>
         : followups.length ? <a href="#followups">{briefing || `${followups.length} ${followups.length === 1 ? "job needs" : "jobs need"} a visit time.`} <span aria-hidden="true">↗</span></a>
         : <p>All open jobs have been scheduled.</p>}</div></section>
+    {review && review.count > 0 && <section className="dispatch-brief review-notice" aria-label="Needs review"><div><p className="kicker">Needs review</p>
+      <Link href="/review">{review.count} {review.count === 1 ? "item needs" : "items need"} your confirmation{review.urgent ? ` · ${review.urgent} urgent` : ""} <span aria-hidden="true">→</span></Link></div></section>}
     <section className="dispatch-brief"><div><p className="kicker">Project inbox</p><Link href="/email-workspace">Digest work orders, review receipts, and track project progress →</Link></div></section>
     <div className="today-columns"><section className="schedule-sheet" aria-labelledby="schedule-title">
       <div className="section-heading"><h2 id="schedule-title">Schedule</h2><span>{days.length > 0 && format(days[0], {month:"short", day:"numeric"}) + " – " + format(days[6], {month:"short", day:"numeric"})}</span></div>

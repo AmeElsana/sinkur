@@ -2,6 +2,25 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phase 1 — onboarding and navigation, 2026-12-31
+
+| Check | Result |
+| --- | --- |
+| Migration 0014 (`business_profiles`) on existing database | Pass |
+| `pnpm typecheck` | Pass |
+| API unit tests | 26/26 pass (adds profile validation, trade catalog, review ordering, emergency detection) |
+| API integration tests | 27/27 pass (adds profile save/edit/role check, review queue with urgent emergency, invoice reference search) |
+| Web production build | Pass |
+| Playwright `@smoke` on production build | 15/15 pass (adds `smoke-onboarding.spec.ts`) |
+| Browser walk-through on a reset tenant | `/` → `/setup` business step → "Skip email for now" → Today with Needs review notice; profile persisted with two trades; onboarding marked complete |
+
+Test fixes made during this phase, both caused by data left from earlier runs on the same database rather than application regressions:
+
+- `dispatch-assistant.test.ts` booked the same technician exactly 1,000 days ahead on every run, so a second run within an hour overlapped the first booking. It now picks a random far-future day.
+- `smoke-history.spec.ts` looked for a 2025-dated historical invoice on the first page of `/invoices`, which only works on a near-empty database. It now uses the new invoice reference search.
+
+Gotcha: `pnpm db:migrate` does not read `.env`. Export it first (`set -a; . ./.env; set +a`) or migrations go to the default `sinkur` database.
+
 ## Baseline — `03e1540` (main `4a962c9` + roadmap), 2026-12-31
 
 Environment: Linux x86_64 container, Node 22.23.5, pnpm 9.15.0, native PostgreSQL 16.15, isolated database `sinkur_dev`, fictional data only.

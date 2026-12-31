@@ -32,20 +32,25 @@ export function AppNav() {
   <nav className="app-nav" aria-label="Main">
     <div className="app-nav-label">Office</div>
     <NavLink href="/">Today</NavLink>
+    <NavLink href="/review">Needs review</NavLink>
     <NavLink href="/queue" officeSection>
       Dispatch queue
     </NavLink>
     <NavLink href="/customers">Customers</NavLink>
     <NavLink href="/jobs">Jobs</NavLink>
     <NavLink href="/invoices">Invoices</NavLink>
+    <div className="app-nav-label">Email &amp; imports</div>
     <NavLink href="/email-workspace">Project inbox</NavLink>
     <NavLink href="/mailbox-analysis">Mailbox intelligence</NavLink>
+    <div className="app-nav-label">Insights</div>
     <NavLink href="/revenue-recovery">Revenue recovery</NavLink>
     <NavLink href="/dispatch-assistant">Dispatch assistant</NavLink>
     <NavLink href="/profitability">Job profitability</NavLink>
     <div className="app-nav-label">Field</div>
     <NavLink href="/my-jobs">My jobs</NavLink>
     <NavLink href="/field-copilot">Field copilot</NavLink>
+    <div className="app-nav-label">Settings</div>
+    <NavLink href="/settings/business">Business profile</NavLink>
   </nav>
   );
 }

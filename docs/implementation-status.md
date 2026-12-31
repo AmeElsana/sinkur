@@ -21,7 +21,7 @@ Branch: `feature/sinkur-implementation`. See [testing-results.md](testing-result
 
 | Phase | Status | Summary |
 | --- | --- | --- |
-| 1. Onboarding and navigation | Not started | |
+| 1. Onboarding and navigation | Verified | Business profile (multiple trades, team size, optional contact details) as setup step one; email optional with "Skip email for now and open dashboard"; editable at Settings → Business profile; Needs review page; conditional Today notice with urgent count; navigation grouped into Office / Email & imports / Insights / Field / Settings; advanced import (`/setup?import=…`) preserved; invoice reference search. |
 | 2. Email connection and sync | Not started | |
 | 3. Email and document intelligence | Not started | |
 | 4. Review and correction engine | Not started | |
