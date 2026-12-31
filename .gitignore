@@ -15,3 +15,6 @@ dist/
 !.env.example
 .sinkur-install
 .sinkur-build
+
+# Local Playwright override (machine-specific browser path)
+apps/web/pw.local.config.ts

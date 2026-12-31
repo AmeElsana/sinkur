@@ -36,3 +36,9 @@ The public repository showed only main at inspection. The older setup archive al
 ## How to keep this current
 
 Update this file in each implementation pull request. Record the date, phase, affected paths, PR or tested commit, tests run and results, known gaps and next action. Mark work verified only against a named revision. Link relevant design and acceptance changes in the same PR. Use synthetic fixtures and omit customer identifiers and secrets.
+
+## Progress log
+
+| Date | Phase | Revision | Change | Tests | Next action |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-31 | Recovery | `03e1540` | Fetched all branches, tags and PR refs. Checkpoints `5600c43`, `3994cf8` and `a79eca3` are not on GitHub (commit API returns 422); their features are rebuilt from this roadmap on `feature/sinkur-implementation`. Added `docs/implementation-status.md`, `docs/development-handoff.md` and `docs/testing-results.md`. | Baseline recorded in `docs/testing-results.md`. | Phase 1 onboarding. |
