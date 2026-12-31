@@ -69,6 +69,7 @@ export function AppNav({ permissions = null }: { permissions?: string[] | null }
     </>}
     {has("users.manage") && <NavLink href="/settings/users">Users and roles</NavLink>}
     {(has("backup.manage") || has("users.manage")) && <NavLink href="/settings/security">Security and backups</NavLink>}
+    {has("users.manage") && <NavLink href="/settings/license">License</NavLink>}
   </nav>
   );
 }

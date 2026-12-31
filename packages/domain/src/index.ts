@@ -5,3 +5,4 @@ export * from "./extract/records.js";
 export * from "./operations/today.js";
 export * from "./financial/rules.js";
 export * from "./security/permissions.js";
+export * from "./commercial/license.js";

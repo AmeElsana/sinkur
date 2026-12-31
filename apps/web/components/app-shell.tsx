@@ -9,10 +9,12 @@ export function AppShell({
   children,
   width = "full",
   account = null,
+  licenseNotice = null,
 }: {
   children: React.ReactNode;
   width?: "full" | "medium" | "narrow";
   account?: Account | null;
+  licenseNotice?: string | null;
 }) {
   const pathname=usePathname();
   if(pathname==="/setup")return <div className="setup-shell">{children}</div>;
@@ -40,7 +42,15 @@ export function AppShell({
           </div>
         )}
       </aside>
-      <div className={mainClass}>{children}</div>
+      <div className={mainClass}>
+        {licenseNotice && (
+          <p className="license-banner" role="status">
+            {licenseNotice}{" "}
+            {(!account || account.permissions.includes("users.manage")) && <Link href="/settings/license">Manage license</Link>}
+          </p>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

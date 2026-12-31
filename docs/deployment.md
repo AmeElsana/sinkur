@@ -215,7 +215,55 @@ Sinkur needs no internet connection to start or to work:
 - The database, API and web app run locally.
 - The installed copy was verified starting and serving with no network settings in its environment.
 - Mail sync retries with backoff and shows "Reconnect needed" when credentials expire (Phase 2 tests).
-- Licensing checks, when added (Phase 8), never block access to existing records.
+- Licensing never needs the internet to keep working. A license is a signed key checked on this computer. Renewal checks run at most daily, in the background. When the license server cannot be reached, nothing changes.
+
+## Licensing and Sinkur accounts
+
+A new installation starts a 30-day trial: 5 accounts, every feature. After that, the business needs a license. A license is a key signed with the publisher's Ed25519 key, holding:
+
+- the plan
+- the number of seats
+- the included features
+- an end date and a grace period (14 days by default)
+- optionally, the installation it is tied to
+
+The owner activates under **Settings → License** in one of two ways:
+
+- Paste the key from the receipt.
+- **Sign in with Google, Microsoft or email.** This opens the publisher's account portal (`SINKUR_LICENSE_SERVER`). After sign-in, Sinkur exchanges a one-time code (PKCE) for this installation's license.
+
+What the license controls, and what it never does:
+
+| When the license is... | People can... |
+| --- | --- |
+| Trial, active, or in its grace period | Do everything their plan includes |
+| Trial ended or license ended | Still sign in, open, change, print, export and back up every record. Only adding accounts, turning an account back on, and turning on network access wait for a license. |
+| Unreachable (license server down, offline) | Exactly what they could before. The error is shown on the License page. |
+
+The commercial account is separate from business data:
+
+- The Sinkur account (the email the license was bought with) has nothing to do with the local sign-in accounts. It is never used to sign in to records.
+- The license lives in its own table, which backups leave out. Restoring a backup never changes the license.
+- Renewal sends only four things: the license id, a random installation id, the app version and the number of active accounts.
+
+Publisher settings, set in the `--build-env` file:
+
+- `SINKUR_LICENSE_PUBLIC_KEY`: the PEM public key. Without it, licenses cannot be checked and the License page says so.
+- `SINKUR_LICENSE_SERVER`: optional. Without it, only pasted keys work.
+
+Issuing keys offline:
+
+```bash
+pnpm --filter @sinkur/api exec tsx scripts/issue-license.ts --key /secure/license.pem --email buyer@example.com --plan starter --seats 5 --expires 2027-12-31
+```
+
+The publisher's account portal and license server are **not part of this repository**. They are hosted services that need a publishing decision. The API they must provide is documented in `apps/api/src/lib/license.ts`:
+
+- `POST /api/v1/licenses/activate` takes `{code, codeVerifier, redirectUri, installationId, version, seatsInUse}` and returns `{token}`.
+- `POST /api/v1/licenses/refresh` takes `{licenseId, installationId, version, seatsInUse}` and returns `{token}`.
+- `GET /oauth/authorize` is the sign-in page, with PKCE. It runs the Google and Microsoft sign-in itself.
+
+The integration tests run a stand-in for both endpoints.
 
 ## Email sign-in
 

@@ -49,3 +49,15 @@ export const backupRuns = pgTable("backup_runs", {
   createdBy: text("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** The installation's license. Commercial data only: no business records, never part of a backup. */
+export const commercialLicense = pgTable("commercial_license", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => tenants.id, { onDelete: "cascade" }),
+  installationId: uuid("installation_id").notNull().defaultRandom(),
+  token: text("token"),
+  accountEmail: text("account_email"),
+  trialStartedAt: timestamp("trial_started_at", { withTimezone: true }).notNull().defaultNow(),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastCheckError: text("last_check_error"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -19,7 +19,8 @@ import { backupDir } from "./data-dir.js";
  * so a restored mailbox on another computer must be reconnected.
  */
 export const BACKUP_VERSION = 1;
-const SKIP = new Set(["auth_sessions", "backup_runs", "__drizzle_migrations"]);
+// Sessions, the backup log and the commercial license belong to this installation, not to the business records.
+const SKIP = new Set(["auth_sessions", "backup_runs", "commercial_license", "__drizzle_migrations"]);
 const NAME = /^sinkur-[0-9a-f-]{36}-\d{8}T\d{6}Z(-[a-z-]+)?\.sinkurbackup$/;
 
 export type BackupResult = { fileName: string; path: string; bytes: number; rows: number; sha256: string; tables: Record<string, number> };

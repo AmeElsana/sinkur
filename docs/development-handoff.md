@@ -59,4 +59,12 @@ Run Playwright smoke tests against the production build (`node apps/web/server.m
 
 ## Next action
 
-Phase 8: commercial readiness: licensing, trials and entitlements that never block access to existing records; Google/Microsoft/email sign-in for the commercial account kept separate from business data; graceful licensing outages; deployment documentation.
+All eight roadmap phases are implemented in the app. What remains needs decisions or accounts the development session does not have:
+
+1. Push access to `AmeElsana/sinkur` (install the Claude GitHub App or grant write access), then open a PR from `feature/sinkur-implementation`.
+2. Register Google and Microsoft OAuth clients for mail ([oauth-setup.md](oauth-setup.md)).
+3. Build the hosted account portal and license server against the API described in [deployment.md](deployment.md#licensing-and-sinkur-accounts). Generate the license and release signing keys and store them offline.
+4. Native installers and code signing (an Apple Developer ID and a Windows certificate), built on Windows and macOS machines.
+5. Pilot with A & B Decorating on a copy of their real mail, once authorized.
+
+Integration tests for licensing need `SINKUR_TEST_LICENSE_KEY` (a throwaway Ed25519 private key). The API must run with the matching `SINKUR_LICENSE_PUBLIC_KEY` and `SINKUR_LICENSE_SERVER=http://127.0.0.1:4399`. Without them, the licensing suite is skipped.

@@ -4,6 +4,15 @@ import { authSessions, localUsers, staffMemberships, type Db } from "@sinkur/db"
 import { PRESET_BASE_ROLE, PRESET_LABELS, PERMISSIONS, ROLE_PRESETS, effectivePermissions, isRolePreset, validOverrides, type RolePreset } from "@sinkur/domain";
 import { authMode, createSession, hashPassword, LOCK_MINUTES, localSubject, MAX_FAILED, passwordProblem, sha256, verifyPassword } from "../../lib/local-auth.js";
 import { isLocalRequest, lanSettings } from "../../lib/lan.js";
+import { activeAccounts, currentStatus } from "../../lib/license.js";
+import { seatAvailable } from "@sinkur/domain";
+
+/** Licensing limits adding accounts, never using existing ones. */
+async function seatProblem(db: Db, tenantId: string) {
+  const status = await currentStatus(db, tenantId);
+  if (seatAvailable(status, await activeAccounts(db, tenantId))) return null;
+  return status.seats === 0 ? `${status.message}` : `All ${status.seats} seats are in use. Turn off an account or add seats to the license.`;
+}
 
 type TP = { tenantId: string };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -155,6 +164,10 @@ export async function registerAccounts(app: FastifyInstance, db: Db) {
     if (!overrides) return reply.code(400).send({ error: "invalid_permissions", message: "Unknown permission." });
     const problem = passwordProblem(b.temporaryPassword);
     if (problem) return reply.code(400).send({ error: "weak_password", message: `Temporary password: ${problem}` });
+    const [taken] = await db.select({ id: localUsers.id }).from(localUsers).where(and(eq(localUsers.tenantId, tenantId), sql`lower(${localUsers.email}) = ${email}`)).limit(1);
+    if (taken) return reply.code(409).send({ error: "duplicate_email", message: "Someone already uses that email address." });
+    const seats = await seatProblem(db, tenantId);
+    if (seats) return reply.code(402).send({ error: "no_seats", message: seats });
     try {
       const [u] = await db
         .insert(localUsers)
@@ -192,6 +205,10 @@ export async function registerAccounts(app: FastifyInstance, db: Db) {
         set.permissionOverrides = o;
       }
       if (b.active !== undefined) set.active = Boolean(b.active);
+      if (set.active === true && !u.active) {
+        const seats = await seatProblem(db, tenantId);
+        if (seats) return reply.code(402).send({ error: "no_seats", message: seats });
+      }
       if (b.unlock) Object.assign(set, { lockedUntil: null, failedAttempts: 0 });
       if (b.temporaryPassword !== undefined) {
         const problem = passwordProblem(b.temporaryPassword);

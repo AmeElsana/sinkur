@@ -155,6 +155,13 @@
       "when": 1733414421000,
       "tag": "0021_security_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1733414422000,
+      "tag": "0022_commercial_license",
+      "breakpoints": true
     }
   ]
 }

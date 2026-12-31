@@ -2,6 +2,18 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phase 8: licensing and commercial accounts (2026-12-31)
+
+| Check | Result |
+| --- | --- |
+| `pnpm -r typecheck` | Pass |
+| Domain | 37/37 (adds trial, grace, lapse, seats, payload validation) |
+| API unit / launcher | 43/43, 13/13 |
+| Integration | 60/60. The new licensing suite (5 tests), with a stand-in license server, covers: trial on first look; trial ended with records still readable and writable; owner-only activation; garbage, tampered and other-installation keys refused; seat limit on adding and reactivating accounts; lapsed license still allows sign-in, reading and backups; refresh during connection drop and a 500 leaves the license unchanged; renewal when the server returns; refresh payload limited to license facts; PKCE sign-in, with redirect outside this computer, unknown provider, forged and reused state all refused; license absent from backups. |
+| Smoke | 23/23 (adds the license page) |
+| Build | Compiled, no warnings |
+| Visual | License page in trial, warning banner on Jobs at 3 days left |
+
 ## Phase 7b: launcher, packaging, updates and LAN (2026-12-31)
 
 | Check | Result |

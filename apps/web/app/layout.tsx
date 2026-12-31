@@ -20,6 +20,16 @@ async function currentAccount(): Promise<Account | null> {
   return data.user;
 }
 
+/** A license warning for the top of every page. Never blocks; an unavailable API simply shows nothing. */
+async function licenseNotice(): Promise<string | null> {
+  const tenant = process.env.DEV_TENANT_ID;
+  if (!tenant) return null;
+  const res = await fetch(`${process.env.API_URL ?? "http://127.0.0.1:3001"}/v1/tenants/${tenant}/license`, { headers: await identityHeaders(), cache: "no-store" }).catch(() => null);
+  if (!res?.ok) return null;
+  const s = (await res.json()) as { notice: string; message: string };
+  return s.notice === "warning" ? s.message : null;
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -29,7 +39,7 @@ export default async function RootLayout({
     <html lang="en" >
       {/* Browser extensions can add body attributes before hydration. */}
       <body suppressHydrationWarning>
-        <AppShell account={await currentAccount()}>{children}</AppShell>
+        <AppShell account={await currentAccount()} licenseNotice={await licenseNotice()}>{children}</AppShell>
       </body>
     </html>
   );

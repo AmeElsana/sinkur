@@ -8,6 +8,8 @@ import { backupDir } from "../../lib/data-dir.js";
 import { credentialStore } from "../../lib/credential-store.js";
 import { isLocalRequest, lanSettings } from "../../lib/lan.js";
 import { requirePermission } from "../../plugins/tenant-auth.js";
+import { currentStatus } from "../../lib/license.js";
+import { hasFeature } from "@sinkur/domain";
 
 type TP = { tenantId: string };
 const isAdminRole = (a: FastifyRequest["auth"]) => a?.role === "admin";
@@ -31,6 +33,11 @@ export async function registerSecurity(app: FastifyInstance, db: Db) {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "local_only", message: "Change network access on the computer where Sinkur is installed." });
     if (typeof req.body?.lanEnabled !== "boolean") return reply.code(400).send({ error: "invalid", message: "lanEnabled must be true or false." });
     if (req.body.lanEnabled && process.env.SINKUR_AUTH_MODE !== "local") return reply.code(409).send({ error: "accounts_required", message: "Turn on sign-in with local accounts before allowing other computers to connect." });
+    // Turning network access on needs it in the license; turning it off is always allowed.
+    if (req.body.lanEnabled) {
+      const license = await currentStatus(db, req.params.tenantId);
+      if (!hasFeature(license, "lan")) return reply.code(402).send({ error: "not_licensed", message: `Network access is not included. ${license.message}` });
+    }
     await db
       .insert(securitySettings)
       .values({ tenantId: req.params.tenantId, lanEnabled: req.body.lanEnabled })
