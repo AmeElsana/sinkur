@@ -55,4 +55,4 @@ Run Playwright smoke tests against `next start`, not `next dev`: file-upload spe
 
 ## Next action
 
-Phase 5: operations: modular Today with trade presets and a dismissible briefing, persistent tasks (completed below open), calendar with multiple appointments per job, list, tile and Kanban job views with saved filters, job correspondence and gallery, and the Property Book.
+Phase 6: workforce and financial: employee and subcontractor directory (specialties, availability, service areas, assignment history), recurring agreements with separate service and billing schedules, editable invoice and proposal templates, transactional invoice numbering on explicit finalize only, and a configurable proposal threshold.

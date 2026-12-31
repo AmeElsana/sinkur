@@ -36,8 +36,11 @@ export function AppNav() {
     <NavLink href="/queue" officeSection>
       Dispatch queue
     </NavLink>
+    <NavLink href="/tasks">Tasks</NavLink>
+    <NavLink href="/calendar">Calendar</NavLink>
     <NavLink href="/customers">Customers</NavLink>
     <NavLink href="/jobs">Jobs</NavLink>
+    <NavLink href="/properties">Property Book</NavLink>
     <NavLink href="/invoices">Invoices</NavLink>
     <div className="app-nav-label">Email &amp; imports</div>
     <NavLink href="/email-workspace">Project inbox</NavLink>

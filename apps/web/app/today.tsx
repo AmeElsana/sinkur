@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { scheduleJob } from "./actions/dispatch";
+import { TaskList, type Task } from "@/components/task-list";
+import { TodayCustomizer, type TodayPrefs } from "./today-customize";
 
 type Job = { id: string; customerId: string; customer: string; type: string };
 const VisitMap = dynamic(() => import("./visit-map"), {
@@ -68,11 +70,17 @@ function Followup({ job, technician, selected }: { job: Job; technician: string;
 export type ReviewSummary = { count: number; urgent: number; high: number };
 export type MailSummary = { accounts: number; lastSuccessAt: string | null; attention: number };
 function since(iso: string | null) { if (!iso) return "not yet"; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
-export function Today({ workspace, briefing, technician, review = null, mail = null }: { workspace: Workspace | null; briefing: string | null; technician: string; review?: ReviewSummary | null; mail?: MailSummary | null }) {
+const BANNERS = new Set(["briefing", "review", "inbox"]);
+const DEFAULT_PREFS: TodayPrefs = { modules: ["briefing", "review", "tasks", "schedule", "map", "followups", "inbox", "workload"].map((id) => ({ id })), briefingDismissedOn: null, customized: false };
+export function Today({ workspace, briefing, technician, review = null, mail = null, tasks = null, prefs = DEFAULT_PREFS }: { workspace: Workspace | null; briefing: string | null; technician: string; review?: ReviewSummary | null; mail?: MailSummary | null; tasks?: Task[] | null; prefs?: TodayPrefs }) {
   const [now, setNow] = useState<Date | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
   const router = useRouter();
+  async function saveDismiss(day: string | null) {
+    await fetch("/api/ops/preferences/today", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ dismissBriefing: day }) }).catch(() => null);
+    router.refresh();
+  }
   useEffect(() => {
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 60000);
@@ -95,16 +103,21 @@ export function Today({ workspace, briefing, technician, review = null, mail = n
       <p className="today-date">{now && format(now, { month: "long", day: "numeric", year: "numeric" })}</p></div>
       <Link className="btn btn-primary new-call" href="/queue#new-call">＋ New call</Link>
     </header>
-    <section className="dispatch-brief"><div className="brief-symbol" aria-hidden="true">✦</div><div>
+    {(() => {
+      const todayKey = now ? now.toLocaleDateString("en-CA") : null;
+      const dismissed = Boolean(todayKey && prefs.briefingDismissedOn === todayKey);
+      const blocks: Record<string, ReactNode> = {
+        briefing: dismissed ? <p className="brief-restore"><button className="text-action" onClick={() => void saveDismiss(null)}>Show today's briefing</button></p> : <div className="brief-wrap"><section className="dispatch-brief"><div className="brief-symbol" aria-hidden="true">✦</div><div>
       <p className="kicker">{briefing ? "AI briefing" : "Dispatch briefing"}</p>
       {!workspace ? <p>Dispatch data is unavailable. <button className="retry" onClick={() => router.refresh()}>Retry</button></p>
         : followups.length ? <a href="#followups">{briefing || `${followups.length} ${followups.length === 1 ? "job needs" : "jobs need"} a visit time.`} <span aria-hidden="true">↗</span></a>
-        : <p>All open jobs have been scheduled.</p>}</div></section>
-    {review && review.count > 0 && <section className="dispatch-brief review-notice" aria-label="Needs review"><div><p className="kicker">Needs review</p>
-      <Link href="/review">{review.count} {review.count === 1 ? "item needs" : "items need"} your confirmation{review.urgent ? ` · ${review.urgent} urgent` : ""} <span aria-hidden="true">→</span></Link></div></section>}
-    <section className="dispatch-brief"><div><p className="kicker">Project inbox</p><Link href="/email-workspace">Digest work orders, review receipts, and track project progress →</Link>
-      <p className="mail-sync-line">{!mail || !mail.accounts ? <Link href="/settings/email">Connect business email</Link> : mail.attention ? <Link href="/settings/email">{mail.attention} email {mail.attention === 1 ? "account needs" : "accounts need"} attention</Link> : <>Email synced {now ? since(mail.lastSuccessAt) : ""} · {mail.accounts} {mail.accounts === 1 ? "account" : "accounts"}</>}</p></div></section>
-    <div className="today-columns"><section className="schedule-sheet" aria-labelledby="schedule-title">
+        : <p>All open jobs have been scheduled.</p>}</div></section><button className="brief-dismiss text-action" aria-label="Dismiss today's briefing" onClick={() => todayKey && void saveDismiss(todayKey)}>Dismiss</button></div>,
+        review: review && review.count > 0 ? <section className="dispatch-brief review-notice" aria-label="Needs review"><div><p className="kicker">Needs review</p>
+      <Link href="/review">{review.count} {review.count === 1 ? "item needs" : "items need"} your confirmation{review.urgent ? ` · ${review.urgent} urgent` : ""} <span aria-hidden="true">→</span></Link></div></section> : null,
+        inbox: <><section className="dispatch-brief"><div><p className="kicker">Project inbox</p><Link href="/email-workspace">Digest work orders, review receipts, and track project progress →</Link>
+      <p className="mail-sync-line">{!mail || !mail.accounts ? <Link href="/settings/email">Connect business email</Link> : mail.attention ? <Link href="/settings/email">{mail.attention} email {mail.attention === 1 ? "account needs" : "accounts need"} attention</Link> : <>Email synced {now ? since(mail.lastSuccessAt) : ""} · {mail.accounts} {mail.accounts === 1 ? "account" : "accounts"}</>}</p></div></section></>,
+        tasks: tasks ? <section className="task-sheet"><TaskList tasks={tasks.filter((t) => t.status === "open").slice(0, 6).concat(tasks.filter((t) => t.status === "done").slice(0, 3))} showJob title="Tasks" /><Link className="directory-link" href="/tasks">All tasks <span>↗</span></Link></section> : null,
+        schedule: <><section className="schedule-sheet" aria-labelledby="schedule-title">
       <div className="section-heading"><h2 id="schedule-title">Schedule</h2><span>{days.length > 0 && format(days[0], {month:"short", day:"numeric"}) + " – " + format(days[6], {month:"short", day:"numeric"})}</span></div>
       <div className="week-strip" aria-label="Select schedule day">{days.map((day, i) => <button key={day.getTime()} aria-pressed={i === index} aria-label={format(day,{dateStyle:"full"})} onClick={() => setPicked(day.getTime())}>
         <small>{format(day,{weekday:"short"})}</small><strong>{day.getDate()}</strong><i data-busy={groups[i].length > 0} /></button>)}</div>
@@ -115,21 +128,29 @@ export function Today({ workspace, briefing, technician, review = null, mail = n
         <Link href={`/jobs/${visit.id}`} className="agenda-row"><time>{format(new Date(visit.at),{hour:"numeric",minute:"2-digit"})}</time><div><strong>{visit.customer}</strong><small>{service(visit)} · {visit.technician}</small></div><span>↗</span></Link>
       </div>)}
       {!agenda.length && <p className="quiet">{!workspace ? "Schedule unavailable." : !now ? "Loading calendar…" : "No visits scheduled for this day."}</p>}
-    </section>
-    <section className="map-sheet" aria-labelledby="active-map-title">
+    </section></>,
+        map: <><section className="map-sheet" aria-labelledby="active-map-title">
       <VisitMap visits={workspace?.activeJobs ?? emptyBoard} available={Boolean(workspace?.activeJobs)} />
-    </section>
-    <section id="followups" className="follow-sheet"><div className="section-heading"><h2>Customer follow-ups</h2>{workspace && <span>{followups.length}</span>}</div>
+    </section></>,
+        followups: <><section id="followups" className="follow-sheet"><div className="section-heading"><h2>Customer follow-ups</h2>{workspace && <span>{followups.length}</span>}</div>
       {followups.length && selected ? <ul>{(showAll ? followups : followups.slice(0,4)).map(job => <Followup key={job.id} job={job} selected={selected} technician={technician} />)}</ul>
         : <p className="quiet">{workspace ? "No visits waiting to be scheduled." : "Customer follow-ups unavailable."}</p>}
       {followups.length > 4 && <button className="text-action" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${followups.length}`}</button>}
       <Link className="directory-link" href="/customers">Customer directory <span>↗</span></Link>
-    </section>
-    <section className="load-sheet"><div className="section-heading"><h2>Weekly workload</h2><span>{workspace ? `${total} scheduled visits` : "Data unavailable"}</span></div>
+    </section></>,
+        workload: <><section className="load-sheet"><div className="section-heading"><h2>Weekly workload</h2><span>{workspace ? `${total} scheduled visits` : "Data unavailable"}</span></div>
       <div className="week-chart">{days.map((day,i) => <button key={day.getTime()} aria-pressed={i === index} aria-label={format(day,{weekday:"long"}) + (workspace ? `: ${groups[i].length} visits, view schedule` : ", view schedule")} onClick={() => {setPicked(day.getTime()); document.getElementById("schedule-title")?.scrollIntoView({block:"nearest"});}}>
         <span className="bar-track"><i style={{height: (groups[i].length / maximum * 100) + "%"}} /></span>
         <span>{format(day,{weekday:"short"})} <b>{workspace ? groups[i].length : "–"}</b></span></button>)}</div>
-    </section></div>
+    </section></>,
+      };
+      const visible = prefs.modules.filter((m) => !m.hidden && blocks[m.id]);
+      return <>
+        {visible.filter((m) => BANNERS.has(m.id)).map((m) => <div key={m.id} className="today-module" data-module={m.id}>{blocks[m.id]}</div>)}
+        <div className="today-columns">{visible.filter((m) => !BANNERS.has(m.id)).map((m) => <div key={m.id} className="today-cell" data-module={m.id}>{blocks[m.id]}</div>)}</div>
+        <TodayCustomizer prefs={prefs} />
+      </>;
+    })()}
   </main>;
 }
 

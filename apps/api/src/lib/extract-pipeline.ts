@@ -15,8 +15,12 @@ export function ownDomainsFor(account: string) {
 }
 
 /** Content fingerprint: identical work forwarded or re-sent maps to the same value; a changed scope or attachment does not. */
-export function contentFingerprint(r: ExtractedRecord, attachmentHashes: string[]) {
-  return sha([r.kind, r.workOrderNumber?.value ?? "", r.property?.value.unitKey ?? "", norm(r.scope?.value), r.invoiceNumber?.value ?? "", String(r.invoiceTotalCents?.value ?? ""), ...[...attachmentHashes].sort()].join("|"));
+export function contentFingerprint(r: ExtractedRecord, attachmentHashes: string[], sender: string | null = null) {
+  const parts = [r.kind, r.workOrderNumber?.value ?? "", r.property?.value.unitKey ?? "", norm(r.scope?.value), r.invoiceNumber?.value ?? "", String(r.invoiceTotalCents?.value ?? ""), ...[...attachmentHashes].sort()];
+  // Without a work order number, invoice number or attachment, identical wording from two different people is two
+  // requests, not a duplicate. Include who is asking (the original party survives forwarding).
+  if (!r.workOrderNumber && !r.invoiceNumber && !attachmentHashes.length) parts.push("party:" + (r.customer?.value.email ?? r.propertyManager?.value.email ?? sender ?? "").toLowerCase());
+  return sha(parts.join("|"));
 }
 
 type StoreInput = {
@@ -43,7 +47,7 @@ export async function storeExtraction(db: Db, input: StoreInput) {
   const rules = sender ? await db.select().from(extractionRules).where(and(eq(extractionRules.tenantId, tenantId), isNull(extractionRules.revokedAt), or(and(eq(extractionRules.matchType, "sender_email"), eq(extractionRules.matchValue, sender)), and(eq(extractionRules.matchType, "sender_domain"), eq(extractionRules.matchValue, domain ?? ""))))) : [];
   const rule = rules.find((r) => r.matchType === "sender_email") ?? rules[0];
   const classification = rule?.action.classification ?? record.classification;
-  const fingerprint = contentFingerprint(record, input.attachmentHashes);
+  const fingerprint = contentFingerprint(record, input.attachmentHashes, sender);
   return db.transaction(async (tx) => {
     let status = "pending_review";
     let duplicateOfId: string | null = null;

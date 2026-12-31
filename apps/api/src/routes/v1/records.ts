@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
-import { customers, extractedRecords, extractionRules, jobs, mailboxMessages, properties, timelineEvents, type Db } from "@sinkur/db";
+import { customers, extractedRecords, extractionRules, jobs, mailboxMessages, properties, tasks, timelineEvents, type Db } from "@sinkur/db";
 import { isTerminal, normalizeUnit, type JobStatus } from "@sinkur/domain";
 import { requireDispatcher } from "../../plugins/tenant-auth.js";
 import { recordTimeline } from "../../lib/timeline.js";
@@ -75,7 +75,7 @@ const keysFor = (e: Effective) => {
   if (!e.propertyLine1.value) return null;
   const line1 = String(e.propertyLine1.value).toUpperCase().replace(/\s+/g, " ").trim();
   const building = `${line1}|${e.postal.value ?? e.city.value ?? ""}`;
-  return { line1, unit: e.unit.value ? normalizeUnit(String(e.unit.value)) : null, building, unitKey: `${building}|${e.unit.value ? normalizeUnit(String(e.unit.value)) : ""}` };
+  return { display: String(e.propertyLine1.value).replace(/\s+/g, " ").trim(), line1, unit: e.unit.value ? normalizeUnit(String(e.unit.value)) : null, building, unitKey: `${building}|${e.unit.value ? normalizeUnit(String(e.unit.value)) : ""}` };
 };
 
 /** A status claimed in email that disagrees with the job is shown as a conflict; Sinkur never changes job status from email. */
@@ -196,7 +196,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
       const keys = keysFor(e);
       if (keys) {
         const [p] = await tx.select({ id: properties.id }).from(properties).where(and(eq(properties.tenantId, tenantId), eq(properties.customerId, customerId), eq(properties.unitKey, keys.unitKey))).limit(1);
-        propertyId = p?.id ?? (await tx.insert(properties).values({ tenantId, customerId, line1: keys.line1, unit: keys.unit, city: String(e.city.value ?? ""), state: String(e.state.value ?? ""), postal: String(e.postal.value ?? ""), buildingKey: keys.building, unitKey: keys.unitKey }).returning({ id: properties.id }))[0]!.id;
+        propertyId = p?.id ?? (await tx.insert(properties).values({ tenantId, customerId, line1: keys.display, unit: keys.unit, city: String(e.city.value ?? ""), state: String(e.state.value ?? ""), postal: String(e.postal.value ?? ""), buildingKey: keys.building, unitKey: keys.unitKey }).returning({ id: properties.id }))[0]!.id;
       }
       // Job: explicit link, the job of an earlier revision, a job with the same work order number, or a new job.
       let jobId = opts.jobId ?? null;
@@ -216,8 +216,12 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
         // Linking never reopens or edits a job: closed jobs stay closed, manual job edits stay as they are.
         await recordTimeline(tx as unknown as Db, { tenantId, aggregateType: "job", aggregateId: j.id, eventType: "correspondence_linked", actorSubject: actor, payload: { recordId: fresh.id, kind: e.kind.value, revision: fresh.revision, jobStatusUnchanged: j.status } });
       } else if (opts.createJob !== false && ["work_order", "service_request", "scheduling", "estimate", "proposal"].includes(String(e.kind.value))) {
-        const [j] = await tx.insert(jobs).values({ tenantId, customerId, propertyId, status: "unscheduled", type: "service_call", legacyWorkOrderRef: (e.workOrderNumber.value as string | null) ?? null, legacyDescription: (e.scope.value as string | null)?.slice(0, 2000) ?? null }).returning({ id: jobs.id });
+        const priority = ["emergency", "high", "normal"].includes(String(e.priority.value)) ? String(e.priority.value) : "normal";
+        const [j] = await tx.insert(jobs).values({ tenantId, customerId, propertyId, status: "unscheduled", type: "service_call", priority, originalWorkOrderDate: (e.originalWorkOrderDate.value as string | null) ?? null, requestedCompletionDate: (e.requestedCompletionDate.value as string | null) ?? null, legacyWorkOrderRef: (e.workOrderNumber.value as string | null) ?? null, legacyDescription: (e.scope.value as string | null)?.slice(0, 2000) ?? null }).returning({ id: jobs.id });
         jobId = j!.id;
+        // One scheduling task per work order. The source key keeps it from being recreated once done, even after re-sync or re-accept.
+        const taskKey = `job:${e.workOrderNumber.value ? `wo:${String(e.workOrderNumber.value).toUpperCase()}:${customerId}` : `record:${fresh.revisionOfId ?? fresh.id}`}:schedule`;
+        await tx.insert(tasks).values({ tenantId, jobId, propertyId, title: `Schedule ${e.workOrderNumber.value ? `work order ${e.workOrderNumber.value}` : "new request"}${priority === "emergency" ? " (emergency)" : ""}`, dueOn: (e.requestedCompletionDate.value as string | null) ?? null, source: "record", sourceKey: taskKey, createdBy: actor }).onConflictDoNothing();
         await recordTimeline(tx as unknown as Db, { tenantId, aggregateType: "job", aggregateId: j!.id, eventType: "job_created", actorSubject: actor, payload: { source: "email_record", recordId: fresh.id, originalWorkOrderDate: e.originalWorkOrderDate.value, requestedCompletionDate: e.requestedCompletionDate.value, priority: e.priority.value } });
       }
       const [row] = await tx.update(extractedRecords).set({ status: "accepted", customerId, propertyId, jobId, reviewedAt: new Date(), reviewedBy: actor, version: fresh.version + 1, updatedAt: new Date() }).where(eq(extractedRecords.id, fresh.id)).returning();

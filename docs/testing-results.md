@@ -2,6 +2,21 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Phase 5 — operations, 2026-12-31
+
+| Check | Result |
+| --- | --- |
+| Migration 0017 (tasks, appointments, saved_views, user_preferences, job priority and dates) | Pass |
+| `pnpm typecheck` | Pass |
+| Domain unit tests | 23/23 (adds Today presets, layout repair, task ordering) |
+| API unit tests | 43/43 (adds content-fingerprint tests) |
+| API integration tests | 43/43. Adds `operations.test.ts`: one scheduling task per accepted work order, never recreated after completion through undo/re-accept and a full-history re-sync; completed tasks listed below open; technician task restrictions; two appointments on one job with an overlap warning, job status unchanged, invalid range refused, cancel; job board search and current/historical filters; saved views (unknown filter keys dropped); Today preferences (reorder, hide, dismiss, reset); Property Book with two units of one building kept separate; job workspace. |
+| Web production build | Pass, no warnings |
+| Playwright `@smoke` | 20/20 (adds `smoke-operations.spec.ts`: tasks, job views, calendar, Property Book, Today customizer) |
+| Visual check | Today, Jobs board, calendar, Property Book and job workspace screenshots reviewed; fixed card padding, briefing dismiss contrast, address casing, panel headings, calendar time zone and duplicate building units. |
+
+**Bug found and fixed while testing:** two different people sending the same wording (no work order number, invoice number or attachment) were collapsed into one duplicate, which hid the second request. The content fingerprint now includes the requesting party when there is no strong identifier.
+
 ## Phases 3–4 — extraction and review, 2026-12-31
 
 | Check | Result |

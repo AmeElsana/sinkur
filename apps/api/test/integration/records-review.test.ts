@@ -146,17 +146,17 @@ describe.runIf(Boolean(tenant && process.env.RUN_INTEGRATION_TESTS && fixtures))
 
   it("applies a remembered sender rule, keeps bulk accept safe, and blocks unauthorized staff", async () => {
     await mailbox(office, {
-      "6.eml": eml({ id: `vendor1-${tag}`, from: `Supply Desk <desk${tag}@supplier.example>`, to: office, subject: "Order shipped", body: "Your order of 12 gallons of primer for 900 Oak Street, Arlington, VA 22201 has shipped.", hoursAgo: 1 }),
-      "7.eml": eml({ id: `vendor2-${tag}`, from: `Supply Desk <desk${tag}@supplier.example>`, to: office, subject: "Order delivered", body: "Delivered to 900 Oak Street, Arlington, VA 22201. Repair kit included.", hoursAgo: 1 }),
+      "6.eml": eml({ id: `vendor1-${tag}`, from: `Supply Desk <desk@supplier${tag}.example>`, to: office, subject: "Order shipped", body: "Your order of 12 gallons of primer for 900 Oak Street, Arlington, VA 22201 has shipped.", hoursAgo: 1 }),
+      "7.eml": eml({ id: `vendor2-${tag}`, from: `Supply Desk <desk@supplier${tag}.example>`, to: office, subject: "Order delivered", body: "Delivered to 900 Oak Street, Arlington, VA 22201. Repair kit included.", hoursAgo: 1 }),
       "8.eml": eml({ id: `inv-${tag}`, from: pm, to: office, subject: `Invoice INV-${tag}`, body: `Invoice #: INV-${tag}\nInvoice Total: $275.50\nAmount Due: $275.50`, hoursAgo: 1 }),
     });
     const all = await records();
-    const vendor = all.filter((r) => r.senderEmail === `desk${tag}@supplier.example`);
+    const vendor = all.filter((r) => r.senderEmail === `desk@supplier${tag}.example`);
     expect(vendor.length).toBe(2);
     const remembered = await api(`/records/${vendor[0].id}/remember`, { method: "POST", json: { scope: "sender_domain", ignore: true } });
     expect(remembered.status).toBe(200);
     expect(remembered.body.appliedTo).toBe(2);
-    expect((await records()).filter((r) => r.senderEmail === `desk${tag}@supplier.example` && r.status === "pending_review").length).toBe(0);
+    expect((await records()).filter((r) => r.senderEmail === `desk@supplier${tag}.example` && r.status === "pending_review").length).toBe(0);
     const invoice = all.find((r) => r.fields.invoiceNumber.value === `INV-${tag}`);
     expect(invoice.kind).toBe("invoice");
     const bulk = await api("/records/bulk", { method: "POST", json: { ids: [invoice.id], action: "accept" } });
