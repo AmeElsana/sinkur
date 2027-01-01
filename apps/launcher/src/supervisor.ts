@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, existsSync, type WriteStream } from "node:fs";
+import { get } from "node:http";
 
 // Windows terminates a process immediately on SIGTERM. Ask the launcher to run
 // its shutdown handler instead, with a request specific to this startup.
@@ -80,9 +81,17 @@ export async function waitForHttp(url: string, timeoutMs: number, isOk: (status:
     const reason = bail?.();
     if (reason) throw new Error(reason);
     try {
-      const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(3_000) });
-      if (isOk(res.status)) return true;
-      last = `HTTP ${res.status}`;
+      // These are loopback probes. A one-shot socket lets the short-lived
+      // Windows status command exit without leaving fetch handles open.
+      const status = await new Promise<number>((resolve, reject) => {
+        get(url, { agent: false, signal: AbortSignal.timeout(3_000) }, (res) => {
+          res.once("error", reject);
+          res.once("end", () => resolve(res.statusCode ?? 500));
+          res.resume();
+        }).once("error", reject);
+      });
+      if (isOk(status)) return true;
+      last = `HTTP ${status}`;
     } catch (e) {
       last = e instanceof Error ? e.message : String(e);
     }

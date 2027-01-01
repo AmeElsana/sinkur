@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { generateKeyPairSync, sign } from "node:crypto";
+import { execFile } from "node:child_process";
+import { createServer } from "node:http";
+import { promisify } from "node:util";
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +32,33 @@ async function makeRelease(dir: string, version: string, priv?: ReturnType<typeo
 }
 
 describe("supervisor", () => {
+  it("reports a responding app and exits cleanly after the login probe", async () => {
+    const dir = await tmp();
+    const server = createServer((req, res) => {
+      res.writeHead(req.url === "/login" ? 200 : 404);
+      res.end("Sign in");
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Missing test port");
+      const url = "http://localhost:" + address.port;
+      await writeFile(layout(dir).lockFile, JSON.stringify({
+        pid: process.pid, url, version: "test", startedAt: new Date().toISOString(),
+      }));
+      const { stdout } = await promisify(execFile)(process.execPath, ["bin/sinkur.mjs", "status"], {
+        env: { ...process.env, SINKUR_DATA_DIR: dir }, timeout: 10000, windowsHide: true,
+      });
+      expect(stdout).toContain("(responding)");
+    } finally {
+      server.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 15000);
+
   it("honors only the current Windows stop request and shuts down once", async () => {
     const dir = await tmp();
     const lock = join(dir, "sinkur.lock");
