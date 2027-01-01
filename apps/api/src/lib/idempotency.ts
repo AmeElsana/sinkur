@@ -9,7 +9,7 @@ export function hashBody(body: unknown): string {
 }
 
 export async function withIdempotency<T extends object>(
-  db: Db,
+  db: Pick<Db, "select" | "insert">,
   request: FastifyRequest,
   reply: FastifyReply,
   tenantId: string,

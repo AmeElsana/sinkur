@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 1. [Customer invitations](connect-access-v1.md) | Local preview verified | [Access tests](../../apps/api/test/integration/invitations.test.ts) and [mobile smoke](../../apps/web/e2e/visit-invitations.spec.ts). Hosting and recovery validation remain open. |
 | 2. [Online booking](online-booking-v1.md) | Local preview verified | [Reservation races](../../apps/api/test/integration/booking.test.ts) and [mobile smoke](../../apps/web/e2e/booking.spec.ts). Invite-only, simulated email. Public intake and delivery remain open. |
-| 3. Digital estimate acceptance | Design in progress | Existing office estimate workflow. Customer access, evidence, revision checks and conversion tests pending. |
+| 3. [Digital estimate acceptance](digital-estimates-v1.md) | Design reviewed, awaiting human approval | [Office conversion race test](../../apps/api/test/integration/digital-estimates.test.ts) passed. Customer access, evidence and revisions pending. |
 | 4. Invoice payment | Planned | Hosted checkout and reconciliation gates open. |
 | 5. Pilot operations | Planned | See [closure evidence](../37-finding-closure-register.md). |
 

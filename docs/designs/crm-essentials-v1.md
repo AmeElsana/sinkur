@@ -12,6 +12,8 @@ Extends the MVP pilot with seven office CRM essentials identified in product rev
 
 ## 1. Goal
 
+Office estimate mutations serialize retries by tenant and idempotency key in the write transaction. Drafts validate customer and property ownership. Send and approval lock the estimate before checking state. Repeated approval returns the existing job. See [regression coverage](../../apps/api/test/integration/digital-estimates.test.ts).
+
 Make Sinkur usable as a **minimal operations CRM**: find customers and invoices, maintain records, attach notes, run estimate steps before job open, and branch follow-on work — without sales pipeline, marketing, or equipment modules.
 
 ## 2. Seven deliverables
