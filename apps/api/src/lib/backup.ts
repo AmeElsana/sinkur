@@ -207,6 +207,10 @@ export async function restoreBackup(db: Db, path: string, opts: { expectTenantId
   await db.transaction(async (tx) => {
     // New sessions and sandbox receipts take a foreign key lock on this business.
     if (exists) await tx.execute(sql`select id from tenants where id = ${tenantId} for update`);
+    if (exists && order.includes("digital_events")) {
+      const [evidence] = await tx.execute(sql`select 1 from digital_events where tenant_id = ${tenantId} limit 1`);
+      if (evidence) throw new Error("This business has protected estimate evidence. Restore to an isolated installation for review.");
+    }
     // In the sandbox this ledger stands in for a processor outside the backup.
     // Deleting invoices nulls its foreign keys. Save the links for invoices that return.
     const links = exists ? await tx.execute(sql`
@@ -238,7 +242,8 @@ export async function restoreBackup(db: Db, path: string, opts: { expectTenantId
       if (!list.length) continue;
       // Only columns both the backup and this version know; newer columns take their defaults.
       const now = await columnsOf(tx as unknown as Db, t);
-      const cols = now.filter((c) => manifest.tables[t]?.includes(c)).map(q).join(", ");
+      // The event sequence belongs to this installation. Preserve evidence and regenerate local row IDs.
+      const cols = now.filter((c) => !(t === "digital_events" && c === "id") && manifest.tables[t]?.includes(c)).map(q).join(", ");
       // One statement per table so rows that point at other rows of the same table are checked together.
       const insert = sql`insert into ${sql.raw(q(t))} (${sql.raw(cols)}) select ${sql.raw(cols)} from json_populate_recordset(null::${sql.raw(q(t))}, ${JSON.stringify(list)}::json)`;
       if (exists && t === SETTLEMENTS) {
@@ -252,6 +257,11 @@ export async function restoreBackup(db: Db, path: string, opts: { expectTenantId
       } else {
         await tx.execute(insert);
       }
+    }
+    if (order.includes("digital_access")) {
+      await tx.execute(sql`update digital_access set revoked=true where tenant_id=${tenantId}`);
+      await tx.execute(sql`update visit_invitations set revoked_at=now() where tenant_id=${tenantId} and revoked_at is null`);
+      await tx.execute(sql`update booking_access set revoked_at=now() where tenant_id=${tenantId} and revoked_at is null`);
     }
     for (const t of Object.keys(manifest.tables)) if (t !== "tenants" && !order.includes(t) && (data.get(t)?.length ?? 0) > 0) throw new Error(`This version of Sinkur has no ${t} table; restore with the version that made the backup.`);
   });

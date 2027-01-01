@@ -9,8 +9,8 @@
 | 1. [Customer invitations](connect-access-v1.md) | Local preview verified | [Access tests](../../apps/api/test/integration/invitations.test.ts) and [mobile smoke](../../apps/web/e2e/visit-invitations.spec.ts). Hosting and recovery validation remain open. |
 | 2. [Online booking](online-booking-v1.md) | Local preview verified | [Reservation races](../../apps/api/test/integration/booking.test.ts) and [mobile smoke](../../apps/web/e2e/booking.spec.ts). Invite-only, simulated email. Public intake and delivery remain open. |
 | 3. [Digital estimate acceptance](digital-estimates-v1.md) | Local preview verified | [Integration checks](../../apps/api/test/integration/digital-estimates.test.ts) and [mobile approval](../../apps/web/e2e/digital-estimates.spec.ts) passed on a disposable schema. Windows regression passed with 69 integration checks, 96 unit checks and 29 browser checks. Hosted delivery and recovery with digital evidence remain open. |
-| 4. Invoice payment | Planned | Hosted checkout and reconciliation gates open. |
-| 5. Pilot operations | Planned | See [closure evidence](../37-finding-closure-register.md). |
+| 4. Invoice payment | In progress | [Locally signed Stripe tests](../../apps/api/test/integration/stripe-webhook.test.ts) verify original bytes, duplicate delivery and excess settlement handling. Merchant model, hosted checkout, receipts, reminder suppression and provider reconciliation remain open. |
+| 5. Pilot operations | In progress | [Operator guide](../pilot-operations.md), export, login and backup probe, isolated restore checks. Support owner, independent recovery and live pilot evidence remain open. See [closure evidence](../37-finding-closure-register.md). |
 
 Update this table in each feature change with its scope, tests and outstanding release gates. Use synthetic data only until the gates below pass.
 

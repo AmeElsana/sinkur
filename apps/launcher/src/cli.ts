@@ -224,6 +224,44 @@ async function main(argv: string[]) {
       say(`Sinkur ${lock.version} is running at ${lock.url} since ${lock.startedAt} (${ok ? "responding" : "not responding"}). Data: ${l.dataDir}`);
       return;
     }
+    case "pilot-check": {
+      const lock = await readLock(l);
+      if (!lock) throw new Error("Sinkur is offline.");
+      const config = await loadConfig(l);
+      const { listBackups, readBackup } = await import("../../api/src/lib/backup.js");
+      if (!config.tenantId) throw new Error("Business setup incomplete.");
+      const [latest] = await listBackups(config.tenantId, l.backupsDir);
+      if (!latest) throw new Error("No business backup found. Run sinkur backup.");
+      const { manifest } = await readBackup(join(l.backupsDir, latest.fileName));
+      if (manifest.tenantId !== config.tenantId) throw new Error("Backup business mismatch.");
+      const age = Date.now() - Date.parse(manifest.createdAt);
+      if (!Number.isFinite(age) || age < 0 || age > 86400000) throw new Error("Check the backup timestamp. A backup from the last 24 hours is required.");
+      await waitForHttp(lock.url.replace("localhost","127.0.0.1") + "/login", 5000, status => status === 200);
+      say(`Login responding. Backup verified for ${config.tenantId} from ${manifest.createdAt}.`);
+      return;
+    }
+    case "export": {
+      const destination = rest[0];
+      if (!destination) throw new Error("Usage: sinkur export <new-file.json>");
+      const snapshot = await withDatabase(l, async (url, tenantId) => {
+        const client = postgres(url, { max: 1 });
+        try {
+          return await client.begin("isolation level repeatable read read only", async tx => {
+            const records: Record<string, unknown> = {};
+            for (const table of ["customers", "properties", "jobs", "job_scope_lines", "estimates",
+              "estimate_versions", "digital_terms", "invoices", "invoice_lines", "payments"]) {
+              records[table] = await tx`select * from ${tx(table)} where tenant_id = ${tenantId}`;
+            }
+            return { tenantId, exportedAt: new Date().toISOString(), records };
+          });
+        } finally {
+          await client.end();
+        }
+      });
+      await writeFile(destination, JSON.stringify(snapshot, null, 2), { flag: "wx", mode: 0o600 });
+      say(`Business records saved to ${destination}`);
+      return;
+    }
     case "backup": {
       const { createDb } = await import("@sinkur/db");
       const { createBackup } = await import("../../api/src/lib/backup.js");
@@ -242,24 +280,32 @@ async function main(argv: string[]) {
       const file = rest.find((a) => !a.startsWith("--"));
       if (!file || !existsSync(file)) throw new Error("Usage: sinkur restore <backup file> --yes");
       if (!flag("--yes")) throw new Error(`Restoring replaces this computer's Sinkur data with ${basename(file)}. Run again with --yes to continue.`);
+      const c = await loadConfig(l);
+      const { readBackup } = await import("../../api/src/lib/backup.js");
+      const { manifest } = await readBackup(file);
+      if (c.tenantId && c.tenantId !== manifest.tenantId && !flag("--import-business")) {
+        throw new Error("Different business. For a migration to a fresh installation, use --import-business.");
+      }
       const wasRunning = Boolean(await readLock(l));
       if (wasRunning) await stop(l);
       const { createDb } = await import("@sinkur/db");
       const { restoreBackup } = await import("../../api/src/lib/backup.js");
-      const r = await withDatabase(l, async (url) => {
-        const db = createDb(url);
-        try {
-          return await restoreBackup(db, file, { dir: l.backupsDir });
-        } finally {
-          await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
-        }
-      });
-      // A backup from another computer brings its own business id; point this install at it.
-      const c = await loadConfig(l);
-      c.tenantId = r.tenantId;
-      await saveConfig(l, c);
-      say(`Restored ${r.rows} records.${r.safetyBackup ? ` The previous data was saved as ${r.safetyBackup}.` : ""}${r.mailAccountsToReconnect ? ` Reconnect ${r.mailAccountsToReconnect} mailbox(es).` : ""}`);
-      if (wasRunning) say(`Sinkur is running again at ${(await startInBackground(l, entry)).url}`);
+      try {
+        const r = await withDatabase(l, async (url) => {
+          const db = createDb(url);
+          try {
+            return await restoreBackup(db, file, { dir: l.backupsDir, expectTenantId: manifest.tenantId });
+          } finally {
+            await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
+          }
+        });
+        // A backup from another computer brings its own business id; point this install at it.
+        c.tenantId = r.tenantId;
+        await saveConfig(l, c);
+        say(`Restored ${r.rows} records.${r.safetyBackup ? ` The previous data was saved as ${r.safetyBackup}.` : ""}${r.mailAccountsToReconnect ? ` Reconnect ${r.mailAccountsToReconnect} mailbox(es).` : ""}`);
+      } finally {
+        if (wasRunning) say(`Sinkur is running again at ${(await startInBackground(l, entry)).url}`);
+      }
       return;
     }
     case "service": {
@@ -328,6 +374,8 @@ async function main(argv: string[]) {
       say(`Sinkur ${VERSION}
   sinkur start [--background] [--open]   start Sinkur (its database, background service and web app)
   sinkur stop | status
+  sinkur pilot-check                      check login and the latest business backup
+  sinkur export <new-file.json>           export customer, job, estimate and billing records
   sinkur backup                           save a backup to ${l.backupsDir}
   sinkur restore <file> --yes             replace this computer's data with a backup
   sinkur service install|uninstall|show   start automatically when you sign in
