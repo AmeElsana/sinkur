@@ -20,3 +20,5 @@ export * from "./extraction.js";
 export * from "./operations.js";
 export * from "./workforce.js";
 export * from "./accounts.js";
+export * from "./visit-invitations.js";
+export * from "./booking.js";

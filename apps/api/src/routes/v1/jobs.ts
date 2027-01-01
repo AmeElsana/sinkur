@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
+import { appointmentConflicts } from "../../lib/appointment-conflicts.js";
+import { sql, and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import {
   customers,
@@ -425,6 +426,11 @@ async function applyTransition(
   }
 
   return await db.transaction(async (tx) => {
+    const [linked] = await tx.execute<{id:string}>(sql`select id from visit_requests
+      where tenant_id=${tenantId} and job_id=${jobId} and status='confirmed' for update`);
+    if (linked && ["schedule","release_schedule","cancel"].includes(mappedTransition)) {
+      return {status:409,body:{error:"linked_booking",message:"Release or reschedule this visit in Calendar → Booking requests first."}};
+    }
     const scheduleBody = body as ScheduleBody;
     if (mappedTransition === "schedule") {
       if (!scheduleBody.technicianClerkUserId) {
@@ -433,6 +439,13 @@ async function applyTransition(
       if (scheduleBody.scheduledAt && !Number.isFinite(Date.parse(scheduleBody.scheduledAt))) {
         return { status: 400, body: { error: "invalid_visit_time" } as object };
       }
+    }
+    if (mappedTransition==="schedule") {
+      const [duration] = await tx.execute(sql`select duration_minutes from dispatch_job_requirements where tenant_id=${tenantId} and job_id=${jobId}`);
+      const startsAt = scheduleBody.scheduledAt ? new Date(scheduleBody.scheduledAt) : new Date();
+      const conflicts = await appointmentConflicts(tx,{tenantId,jobId,technicianClerkUserId:scheduleBody.technicianClerkUserId,
+        startsAt,endsAt:new Date(+startsAt+Number(duration?.duration_minutes ?? 60)*60000)});
+      if (conflicts.length) return {status:409,body:{error:"technician_busy",conflicts}};
     }
     const [updated] = await tx
       .update(jobs)
@@ -454,6 +467,12 @@ async function applyTransition(
       });
     }
 
+    if (linked && mappedTransition==="complete") {
+      await tx.execute(sql`update visit_requests set status='completed',version=version+1 where id=${linked.id} and tenant_id=${tenantId}`);
+      await tx.execute(sql`update booking_access set revoked_at=now() where request_id=${linked.id} and tenant_id=${tenantId}`);
+      await tx.execute(sql`update booking_changes set status='closed' where request_id=${linked.id} and tenant_id=${tenantId} and status='pending'`);
+      await tx.execute(sql`update appointments set status='done',version=version+1 where booking_id=${linked.id} and tenant_id=${tenantId} and status='confirmed'`);
+    }
     if (mappedTransition === "complete") {
       const existingPerformed = await tx
         .select()

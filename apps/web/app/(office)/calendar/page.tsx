@@ -1,4 +1,6 @@
+import { BookingQueue, type Queue } from "./booking-queue";
 import Link from "next/link";
+import { Invitations, type Invitation } from "./invitations";
 import { apiGet } from "@/lib/server-api";
 import { PageHeader } from "@/components/page-header";
 import { displayAddress } from "@/lib/display";
@@ -9,11 +11,17 @@ const KINDS: Record<string, string> = { visit: "Visit", estimate: "Estimate", in
 function monday(d: Date) { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x; }
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ week?: string; tech?: string }> }) {
-  const { week, tech } = await searchParams;
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ week?: string; tech?: string; requests?:string }> }) {
+  const { week, tech, requests } = await searchParams;
   const start = monday(week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? new Date(week + "T12:00:00Z") : new Date());
   const days = Array.from({ length: 7 }, (_, i) => new Date(start.getTime() + i * 86400_000));
   const tenant = process.env.DEV_TENANT_ID;
+  const preview = tenant && process.env.SINKUR_VISIT_PREVIEW === "1" && process.env.SINKUR_LAN !== "1";
+  const offset = Math.floor(Math.min(100000, Math.max(0, Number(requests)||0))/25)*25;
+  const queue = preview ? await apiGet<Queue>(`/v1/tenants/${tenant}/booking-requests?offset=${offset}`).catch(()=>null) : null;
+  const invitations = preview ? await apiGet<{ items: Invitation[] }>(
+    `/v1/tenants/${tenant}/visit-invitations`
+  ).catch(() => null) : null;
   // Wide window so every browser time zone sees its whole week.
   const qs = new URLSearchParams({ from: new Date(start.getTime() - 86400_000).toISOString(), to: new Date(start.getTime() + 8 * 86400_000).toISOString() });
   if (tech) qs.set("technician", tech);
@@ -33,6 +41,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Calendar" lead="Every booked visit, estimate and inspection. A job can have several appointments." />
+      {preview && (invitations ? <Invitations items={invitations.items} /> : <p>Visit invitations unavailable.</p>)}
+      {preview && (queue ? <BookingQueue queue={queue} offset={offset}/> : <p>Booking requests unavailable.</p>)}
       <div className="jobs-toolbar">
         <div className="btn-group"><Link className="btn btn-secondary" href={nav(-1)}>← Previous week</Link><Link className="btn btn-secondary" href="/calendar">This week</Link><Link className="btn btn-secondary" href={nav(1)}>Next week →</Link></div>
         <form action="/calendar" className="jobs-status">

@@ -14,6 +14,8 @@ import { registerFieldCopilot } from "./routes/v1/field-copilot.js";
 import { registerDispatchAssistant } from "./routes/v1/dispatch-assistant.js";
 import { registerRevenueRecovery } from "./routes/v1/revenue-recovery.js";
 import { registerBusinessProfile } from "./routes/v1/business-profile.js";
+import { registerBooking } from "./routes/v1/booking.js";
+import { registerInvitations } from "./routes/v1/invitations.js";
 import { registerReview } from "./routes/v1/review.js";
 import { registerMailAccounts } from "./routes/v1/mail-accounts.js";
 import { registerRecords } from "./routes/v1/records.js";
@@ -58,6 +60,8 @@ async function buildServer() {
   await registerDispatchAssistant(app, db);
   await registerRevenueRecovery(app, db);
   await registerBusinessProfile(app, db);
+  registerInvitations(app, db);
+  registerBooking(app, db);
   await registerReview(app, db);
   await registerMailAccounts(app, db);
   await registerRecords(app, db);

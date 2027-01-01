@@ -97,6 +97,7 @@ Same modules as prior draft. Each command: **authz → lifecycle → persist →
 ### Auth / revocation (phase 0 exit)
 
 - Revalidate Clerk membership + local `staff_memberships` every request.
+- Apply staff checks using matched tenant routes, independent of URL encoding. Without a local session, development identity fallback requires loopback development mode, no configured Clerk secret and no Authorization header.
 - Persist `membership_revocations` (append-only): `subject`, `tenant_id`, `revoked_at` for doc [37](../37-finding-closure-register.md) finding **1** readiness.
 - Phase 0 exit includes scripted test hook for restore rehearsal (doc 38 §1) before live pilot data.
 - A logical restore over an existing business retains its current accounts, memberships, revocations and network settings. Invalidate all sessions. A fresh installation can only recover the access state available in the backup. Revalidate grants before opening access.

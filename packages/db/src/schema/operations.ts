@@ -2,6 +2,8 @@ import { pgTable, uuid, text, timestamp, date, integer, jsonb, primaryKey } from
 import { tenants } from "./tenancy.js";
 import { properties } from "./customer.js";
 import { jobs } from "./job.js";
+import { visitRequests } from "./booking.js";
+import { foreignKey, index } from "drizzle-orm/pg-core";
 
 export const tasks = pgTable("tasks", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -24,6 +26,7 @@ export const tasks = pgTable("tasks", {
 });
 
 export const appointments = pgTable("appointments", {
+  bookingId: uuid("booking_id"),
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   jobId: uuid("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
@@ -37,7 +40,10 @@ export const appointments = pgTable("appointments", {
   version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+},t=>[
+  foreignKey({columns:[t.tenantId,t.bookingId],foreignColumns:[visitRequests.tenantId,visitRequests.id]}),
+  index("booking_appointments").on(t.tenantId,t.bookingId),
+]);
 
 export const savedViews = pgTable("saved_views", {
   id: uuid("id").primaryKey().defaultRandom(),

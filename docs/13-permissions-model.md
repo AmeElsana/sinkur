@@ -15,6 +15,9 @@ Each cell names all staff roles permitted for that operation. “Office” inclu
 
 | Entity | Create | Read | Update | Delete |
 |---|---|---|---|---|
+| Visit invitation | Office (issue) | Office (list metadata) | Office (revoke) | — |
+| Visit request | Invitation holder | Office | Office with scheduling permission (decisions, access, delivery previews) | — |
+| Booking change | Verified recipient with scoped link | Office or verified recipient (own appointment and calendar only) | Office with scheduling permission | — |
 | Customer | Office after identity and contact check | Office. Technician sees assigned contact details | Office maintains contacts. Admin alone corrects identity, resolves duplicate matches, archives or reactivates under lifecycle rules | — |
 | Property | Office links a verified service location to a customer | Office. Technician sees assigned address, access instructions and relevant site history | Office maintains address and access facts. Admin records verified ownership changes prospectively and preserves the former service relationship | — |
 | Equipment | Office registers assets at a property. Assigned Technician can identify an asset first found on site or installed during the job | Office. Technician sees relevant asset identity and service history | Office maintains asset details and corrects links. Assigned Technician records observations, serial numbers, installation and retirement on the job. Disputed identity or location goes to dispatch | — |

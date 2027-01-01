@@ -169,6 +169,20 @@
       "when": 1733414423000,
       "tag": "0023_work_order_property",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1733414424000,
+      "tag": "0024_visit_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1733414425000,
+      "tag": "0025_booking",
+      "breakpoints": true
     }
   ]
 }

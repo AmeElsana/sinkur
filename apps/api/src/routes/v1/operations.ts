@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq, gt, gte, ilike, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { appointments, businessProfiles, customers, extractedRecords, fieldCopilotReports, jobs, properties, savedViews, staffMemberships, tasks, userPreferences, type Db } from "@sinkur/db";
 import { isTerminal, isTradeId, normalizeModules, sortTasks, todayPreset, type JobStatus, type TradeId } from "@sinkur/domain";
 import { requireDispatcher, requirePermission } from "../../plugins/tenant-auth.js";
 const canSchedule = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "schedule.manage", requireDispatcher);
+import { appointmentConflicts } from "../../lib/appointment-conflicts.js";
 import { recordTimeline } from "../../lib/timeline.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -161,11 +162,7 @@ export async function registerOperations(app: FastifyInstance, db: Db) {
     return { items: flatten(await apptQuery(cond)) };
   });
 
-  const overlaps = async (tenantId: string, tech: string | null | undefined, start: Date, end: Date, exceptId?: string) => {
-    if (!tech) return [];
-    const rows = await apptQuery([eq(appointments.tenantId, tenantId), eq(appointments.technicianClerkUserId, tech), ne(appointments.status, "canceled"), lt(appointments.startsAt, end), gt(appointments.endsAt, start), ...(exceptId ? [ne(appointments.id, exceptId)] : [])]);
-    return flatten(rows).map((a) => ({ id: a.id, startsAt: a.startsAt, endsAt: a.endsAt, jobId: a.jobId, customer: a.customer }));
-  };
+  const busy = { error: "technician_busy", message: "This technician is already booked. Choose another time or technician." };
 
   app.post<{ Params: T & { jobId: string }; Body: Record<string, unknown> }>(P + "/jobs/:jobId/appointments", async (req, reply) => {
     if (!canSchedule(req.auth)) return reply.code(403).send({ error: "forbidden" });
@@ -175,11 +172,15 @@ export async function registerOperations(app: FastifyInstance, db: Db) {
     const v = validateAppointment(req.body ?? {});
     if (!v.ok) return reply.code(400).send({ error: v.error });
     const value = v.value as { startsAt: Date; endsAt: Date; technicianClerkUserId?: string | null };
-    const conflicts = await overlaps(req.params.tenantId, value.technicianClerkUserId, value.startsAt, value.endsAt);
-    const [row] = await db.insert(appointments).values({ ...value, tenantId: req.params.tenantId, jobId: job.id, createdBy: req.auth!.clerkUserId }).returning();
-    // Booking a visit never moves the job's status: dispatch transitions stay explicit.
-    await recordTimeline(db, { tenantId: req.params.tenantId, aggregateType: "job", aggregateId: job.id, eventType: "appointment_booked", actorSubject: req.auth!.clerkUserId, payload: { appointmentId: row!.id, startsAt: row!.startsAt, kind: row!.kind, technician: row!.technicianClerkUserId } });
-    return reply.code(201).send({ appointment: row, conflicts });
+    const result = await db.transaction(async tx => {
+      const conflicts = await appointmentConflicts(tx, { ...value, jobId: job.id, tenantId: req.params.tenantId, status: v.value.status as string | undefined });
+      if (conflicts.length) return { conflicts, ...busy };
+      const [row] = await tx.insert(appointments).values({ ...value, tenantId: req.params.tenantId, jobId: job.id, createdBy: req.auth!.clerkUserId }).returning();
+      // Booking a visit never moves the job's status: dispatch transitions stay explicit.
+      await recordTimeline(tx, { tenantId: req.params.tenantId, aggregateType: "job", aggregateId: job.id, eventType: "appointment_booked", actorSubject: req.auth!.clerkUserId, payload: { appointmentId: row!.id, startsAt: row!.startsAt, kind: row!.kind, technician: row!.technicianClerkUserId } });
+      return { appointment: row, conflicts };
+    });
+    return reply.code("error" in result ? 409 : 201).send(result);
   });
 
   app.patch<{ Params: T & { id: string }; Body: Record<string, unknown> & { version?: number } }>(P + "/appointments/:id", async (req, reply) => {
@@ -187,15 +188,23 @@ export async function registerOperations(app: FastifyInstance, db: Db) {
     if (!uuid.test(req.params.id)) return reply.code(404).send({ error: "not_found" });
     const [a] = await db.select().from(appointments).where(and(eq(appointments.tenantId, req.params.tenantId), eq(appointments.id, req.params.id)));
     if (!a) return reply.code(404).send({ error: "not_found" });
+    if (a.bookingId) return reply.code(409).send({ error: "linked_booking", message: "Manage this visit in Calendar → Booking requests." });
     const v = validateAppointment(req.body ?? {}, true);
     if (!v.ok) return reply.code(400).send({ error: v.error });
     const start = (v.value.startsAt as Date | undefined) ?? a.startsAt, end = (v.value.endsAt as Date | undefined) ?? a.endsAt;
     if (end <= start) return reply.code(400).send({ error: "ends_before_start" });
-    const [row] = await db.update(appointments).set({ ...v.value, version: a.version + 1, updatedAt: new Date() }).where(and(eq(appointments.id, a.id), eq(appointments.version, typeof req.body?.version === "number" ? req.body.version : -1))).returning();
-    if (!row) return reply.code(409).send({ error: "version_conflict" });
-    const conflicts = row.status === "canceled" ? [] : await overlaps(row.tenantId, row.technicianClerkUserId, row.startsAt, row.endsAt, row.id);
-    await recordTimeline(db, { tenantId: row.tenantId, aggregateType: "job", aggregateId: row.jobId, eventType: row.status === "canceled" && a.status !== "canceled" ? "appointment_canceled" : "appointment_updated", actorSubject: req.auth!.clerkUserId, payload: { appointmentId: row.id, before: { startsAt: a.startsAt, status: a.status, technician: a.technicianClerkUserId }, after: { startsAt: row.startsAt, status: row.status, technician: row.technicianClerkUserId } } });
-    return { appointment: row, conflicts };
+    if (req.body?.version !== a.version) return reply.code(409).send({ error: "version_conflict" });
+    const result = await db.transaction(async tx => {
+      const slot = { ...a, ...v.value, startsAt: start, endsAt: end };
+      const conflicts = await appointmentConflicts(tx, slot, a.id);
+      if (conflicts.length) return { conflicts, ...busy };
+      const [row] = await tx.update(appointments).set({ ...v.value, version: a.version + 1, updatedAt: new Date() })
+        .where(and(eq(appointments.tenantId, a.tenantId), eq(appointments.id, a.id), eq(appointments.version, a.version))).returning();
+      if (!row) return { error: "version_conflict" };
+      await recordTimeline(tx, { tenantId: row.tenantId, aggregateType: "job", aggregateId: row.jobId, eventType: row.status === "canceled" && a.status !== "canceled" ? "appointment_canceled" : "appointment_updated", actorSubject: req.auth!.clerkUserId, payload: { appointmentId: row.id, before: { startsAt: a.startsAt, status: a.status, technician: a.technicianClerkUserId }, after: { startsAt: row.startsAt, status: row.status, technician: row.technicianClerkUserId } } });
+      return { appointment: row, conflicts };
+    });
+    return reply.code("error" in result ? 409 : 200).send(result);
   });
 
   // ---------- Job board: current and historical jobs for list, tile and Kanban views ----------

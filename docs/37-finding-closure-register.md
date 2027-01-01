@@ -50,3 +50,11 @@ Append rows as tests run (see [38](38-closure-test-plan.md) §4):
 | 17 | local pilot 2026-12-02 | engineering | Pass | scenario2-billing (409 second draft) | 2026-12-02 | Closed |
 | 1 | Windows PostgreSQL 16, `e728dd6` | Codex | Same-business restore invalidated sessions and retained revocations and password changes | [Recovery tests](../apps/api/test/integration/restore-gates.test.ts) | 2027-01-01 UTC | IdP proof pending |
 | 2 | Windows PostgreSQL 16, `e728dd6` | Codex | Same-business restore retained sandbox receipts and blocked repeat collection | [Recovery tests](../apps/api/test/integration/restore-gates.test.ts) | 2027-01-01 UTC | Processor proof pending |
+
+### Visit invitation preview
+
+Local verification with synthetic PostgreSQL tables passed [API isolation and audit tests](../apps/api/test/integration/invitations.test.ts) and [mobile Chrome smoke](../apps/web/e2e/visit-invitations.spec.ts). This evidence covers the loopback preview only. Hosted recovery invalidation, provider checks and the staging closure suite remain open.
+
+### Phase 2 booking preview
+
+Local PostgreSQL migration replay and [booking integration tests](../apps/api/test/integration/booking.test.ts) passed with synthetic data, including competing manual and office bookings and retained reservations after rejected changes. [Mobile Chrome smoke](../apps/web/e2e/booking.spec.ts) passed for intake, confirmation, local notice preview, calendar export, rescheduling, stale-link rejection and release. No staging or real delivery claims.

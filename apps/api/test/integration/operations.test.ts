@@ -83,15 +83,19 @@ describe.runIf(Boolean(tenant && process.env.RUN_INTEGRATION_TESTS && fixtures))
     expect((await api("/tasks", { method: "POST", as: techId, json: { title: "x" } })).status).toBe(403);
   });
 
-  it("books multiple appointments per job, reports technician overlaps and never changes job status", async () => {
+  it("rejects overlaps, allows adjacent bookings and preserves the original on a failed move", async () => {
     const start = new Date(Date.UTC(2031, 0, 6 + Number(tag) % 300, 14));
     const iso = (h: number) => new Date(start.getTime() + h * 3600_000).toISOString();
     const first = await api(`/jobs/${jobId}/appointments`, { method: "POST", json: { startsAt: iso(0), endsAt: iso(2), technicianClerkUserId: techId, kind: "estimate" } });
     expect(first.status).toBe(201);
     expect(first.body.conflicts).toEqual([]);
-    const second = await api(`/jobs/${jobId}/appointments`, { method: "POST", json: { startsAt: iso(1), endsAt: iso(5), technicianClerkUserId: techId, kind: "visit" } });
+    const race = await Promise.all([1, 2].map(() => api(`/jobs/${jobId}/appointments`, { method: "POST", json: { startsAt: iso(2), endsAt: iso(5), technicianClerkUserId: techId, kind: "visit" } })));
+    expect(race.map(r => r.status).sort()).toEqual([201, 409]);
+    const second = race.find(r => r.status === 201)!;
     expect(second.status).toBe(201);
-    expect(second.body.conflicts.map((c: { id: string }) => c.id)).toContain(first.body.appointment.id);
+    const conflict = await api(`/appointments/${second.body.appointment.id}`, { method: "PATCH", json: { version: 1, startsAt: iso(1) } });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.conflicts.map((c: { id: string }) => c.id)).toContain(first.body.appointment.id);
     expect((await api(`/jobs/${jobId}/appointments`, { method: "POST", json: { startsAt: iso(3), endsAt: iso(2) } })).status).toBe(400);
     const listed = (await api(`/appointments?jobId=${jobId}`)).body.items;
     expect(listed.length).toBe(2);

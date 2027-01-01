@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, boolean, date } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, boolean, date, uniqueIndex } from "drizzle-orm/pg-core";
 import { tenants } from "./tenancy.js";
 import { customers, properties } from "./customer.js";
 
@@ -25,7 +25,7 @@ export const jobs = pgTable("jobs", {
   requestedCompletionDate: date("requested_completion_date"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, t=>[uniqueIndex("booking_job_scope").on(t.tenantId,t.id)]);
 
 export const jobAssignments = pgTable("job_assignments", {
   id: uuid("id").primaryKey().defaultRandom(),

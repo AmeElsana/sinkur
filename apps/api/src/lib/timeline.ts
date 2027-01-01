@@ -2,7 +2,7 @@ import type { Db } from "@sinkur/db";
 import { timelineEvents } from "@sinkur/db";
 
 export async function recordTimeline(
-  db: Db,
+  db: Pick<Db, "insert">,
   input: {
     tenantId: string;
     aggregateType: "customer" | "job" | "tenant" | "property" | "invoice" | "mail_account" | "record";
