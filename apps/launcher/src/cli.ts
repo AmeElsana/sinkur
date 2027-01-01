@@ -237,7 +237,14 @@ async function main(argv: string[]) {
       const age = Date.now() - Date.parse(manifest.createdAt);
       if (!Number.isFinite(age) || age < 0 || age > 86400000) throw new Error("Check the backup timestamp. A backup from the last 24 hours is required.");
       await waitForHttp(lock.url.replace("localhost","127.0.0.1") + "/login", 5000, status => status === 200);
-      say(`Login responding. Backup verified for ${config.tenantId} from ${manifest.createdAt}.`);
+      const response = await fetch(`http://127.0.0.1:${config.ports.api}/health`, {
+        signal: AbortSignal.timeout(5000), redirect: "error",
+      });
+      const health = await response.json() as {status?:string; db?:string};
+      if (!response.ok || health.status !== "ok" || health.db !== "connected") {
+        throw new Error("API or database health check failed.");
+      }
+      say(`Login, API and database responding. Backup verified for ${config.tenantId} from ${manifest.createdAt}.`);
       return;
     }
     case "export": {
@@ -249,7 +256,7 @@ async function main(argv: string[]) {
           return await client.begin("isolation level repeatable read read only", async tx => {
             const records: Record<string, unknown> = {};
             for (const table of ["customers", "properties", "jobs", "job_scope_lines", "estimates",
-              "estimate_versions", "digital_terms", "invoices", "invoice_lines", "payments"]) {
+              "estimate_versions", "digital_terms", "invoices", "invoice_lines", "bank_receipts", "payments", "payment_attempts"]) {
               records[table] = await tx`select * from ${tx(table)} where tenant_id = ${tenantId}`;
             }
             return { tenantId, exportedAt: new Date().toISOString(), records };

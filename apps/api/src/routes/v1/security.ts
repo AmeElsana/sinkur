@@ -90,7 +90,7 @@ export async function registerSecurity(app: FastifyInstance, db: Db) {
     } catch (e) {
       const code = (e as { code?: string }).code;
       await db.insert(backupRuns).values({ tenantId, kind: "restore", fileName, status: "failed", error: e instanceof Error ? e.message.slice(0, 300) : "failed", createdBy: req.auth?.clerkUserId ?? null }).catch(() => undefined);
-      if (code === "wrong_tenant" || code === "newer_backup") return reply.code(409).send({ error: code, message: (e as Error).message });
+      if (code === "receipt_conflict" || code === "wrong_tenant" || code === "newer_backup") return reply.code(409).send({ error: code, message: (e as Error).message });
       if (e instanceof Error && /damaged|integrity|not a Sinkur backup/.test(e.message)) return reply.code(422).send({ error: "invalid_backup", message: e.message });
       req.log.error({ err: e }, "restore failed");
       return reply.code(500).send({ error: "restore_failed", message: "The restore did not complete and nothing was changed." });

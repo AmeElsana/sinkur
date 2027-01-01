@@ -35,11 +35,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const contact = process.env.SINKUR_SUPPORT_EMAIL?.trim() ?? "";
+  const support = /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contact) ? contact : null;
   return (
     <html lang="en" >
       {/* Browser extensions can add body attributes before hydration. */}
       <body suppressHydrationWarning>
-        <AppShell account={await currentAccount()} licenseNotice={await licenseNotice()}>{children}</AppShell>
+        <AppShell support={support} account={await currentAccount()} licenseNotice={await licenseNotice()}>{children}</AppShell>
       </body>
     </html>
   );

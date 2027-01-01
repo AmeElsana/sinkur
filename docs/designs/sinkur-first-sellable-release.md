@@ -10,7 +10,7 @@
 | 2. [Online booking](online-booking-v1.md) | Local preview verified | [Reservation races](../../apps/api/test/integration/booking.test.ts) and [mobile smoke](../../apps/web/e2e/booking.spec.ts). Invite-only, simulated email. Public intake and delivery remain open. |
 | 3. [Digital estimate acceptance](digital-estimates-v1.md) | Local preview verified | [Integration checks](../../apps/api/test/integration/digital-estimates.test.ts) and [mobile approval](../../apps/web/e2e/digital-estimates.spec.ts) passed on a disposable schema. Windows regression passed with 69 integration checks, 96 unit checks and 29 browser checks. Hosted delivery and recovery with digital evidence remain open. |
 | 4. [Contractor payments](offline-payments-v1.md) | Local pilot | ACH, check, cash and wire receipts, CSV/OFX/QFX credits and mailbox advice with reviewed allocations. [Review](reviews/offline-payments-v1.md). Hosted debit collection deferred. |
-| 5. Pilot operations | In progress | [Operator guide](../pilot-operations.md), export, login and backup probe, isolated restore checks. Support owner, independent recovery and live pilot evidence remain open. See [closure evidence](../37-finding-closure-register.md). |
+| 5. Pilot operations | Local drills verified | [Operator guide](../pilot-operations.md), configurable contact, ledger export, API and database health, backup integrity, posting and reversal recovery checks. Staffed support, release ownership, external recovery and live pilot evidence remain open. See [closure evidence](../37-finding-closure-register.md). |
 
 Update this table in each feature change with its scope, tests and outstanding release gates. Use synthetic data only until the gates below pass.
 

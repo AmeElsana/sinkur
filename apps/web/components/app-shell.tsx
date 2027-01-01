@@ -10,11 +10,13 @@ export function AppShell({
   width = "full",
   account = null,
   licenseNotice = null,
+  support = null,
 }: {
   children: React.ReactNode;
   width?: "full" | "medium" | "narrow";
   account?: Account | null;
   licenseNotice?: string | null;
+  support?: string | null;
 }) {
   const pathname=usePathname();
   if(pathname==="/setup")return <div className="setup-shell">{children}</div>;
@@ -35,6 +37,7 @@ export function AppShell({
           Sinkur
         </Link>
         <AppNav permissions={account?.permissions ?? null} />
+        {support && <div className="sidebar-account"><a href={`mailto:${support}`}>Contact support</a></div>}
         {account && (
           <div className="sidebar-account">
             <Link href="/account" title={account.roleLabel}>{account.displayName}</Link>

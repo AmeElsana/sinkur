@@ -207,6 +207,21 @@ export async function restoreBackup(db: Db, path: string, opts: { expectTenantId
   await db.transaction(async (tx) => {
     // New sessions and sandbox receipts take a foreign key lock on this business.
     if (exists) await tx.execute(sql`select id from tenants where id = ${tenantId} for update`);
+    if (exists && order.includes("bank_receipts")) {
+      // A bank or cash receipt cannot be rediscovered through a processor lookup.
+      // Lock existing deposits before comparing, including a concurrent post or reversal.
+      await tx.execute(sql`select id from bank_receipts where tenant_id=${tenantId} order by id for update`);
+      const [lost] = await tx.execute(sql`
+        with missing_receipts as (
+          select * from bank_receipts where tenant_id=${tenantId}
+          except select * from json_populate_recordset(null::bank_receipts, ${JSON.stringify(data.get("bank_receipts") ?? [])}::json)
+        ), missing_payments as (
+          select * from payments where tenant_id=${tenantId} and (method='cash' or receipt_id is not null)
+          except select * from json_populate_recordset(null::payments, ${JSON.stringify(data.get("payments") ?? [])}::json)
+        )
+        select 1 from missing_receipts union all select 1 from missing_payments limit 1`);
+      if (lost) throw Object.assign(new Error("The backup would lose or change a receipt. Restore separately and reconcile the ledger first."), {code:"receipt_conflict"});
+    }
     if (exists && order.includes("digital_events")) {
       const [evidence] = await tx.execute(sql`select 1 from digital_events where tenant_id = ${tenantId} limit 1`);
       if (evidence) throw new Error("This business has protected estimate evidence. Restore to an isolated installation for review.");

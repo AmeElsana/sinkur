@@ -2,6 +2,12 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Contractor receipts and pilot recovery · 2027-01-01 UTC
+
+Windows with synthetic data, 28 migrations and production web build. Receipt commit `43abc38` passed 199 checks. The subsequent pilot recovery changes passed workspace build and type checks, 37 domain, 44 API unit, 15 launcher, 73 API integration, 27 ordinary browser smoke, three preview browser scenarios on their disposable schemas and one separate first-run account test. The preview scenarios were skipped in the ordinary smoke run and executed by the API integration harness with their browser flags enabled.
+
+The launcher drill verified an imported pending receipt in the JSON export before and after a same-installation restore, plus login, API, database, checksum and freshness probes. The API tests verified that snapshots cannot remove a posted deposit or undo a reversal. Live data, external identity recovery and independently reconciled bank records remain outside this drill.
+
 ## Combined 0.8.0 verification · 2027-01-01 UTC
 
 Merged `f90903f` into the stabilization branch and retained both earlier test reports below. The production API and web builds passed at `7ddf3c5`. The only subsequent code change, `2e6c50d`, updated the launcher HTTP probe and its regression test. The complete suite ran on that revision in an isolated checkout using the Windows commands below.

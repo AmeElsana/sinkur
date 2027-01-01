@@ -80,6 +80,32 @@ describe.runIf(enabled)("restore into an existing business", () => {
     expect(access.body.error).toBe("membership_revoked");
   });
 
+  it("restores matching allocations and refuses a rewind across posting or reversal", async () => {
+    const [customer] = await db.insert(customers).values({tenantId, name:"Deposit test"}).returning();
+    const [invoice] = await db.insert(invoices).values({
+      tenantId, customerId:customer!.id, legacyInvoiceRef:"DEMO-1", status:"issued",
+    }).returning();
+    const invoiceId = invoice!.id;
+    await db.insert(invoiceLines).values({tenantId, invoiceId, amountCents:10000, description:"Demo work"});
+    const before = await api("/backups", {});
+    expect(before.status).toBe(201);
+    const receipt = await api("/receipts/post",{
+      method:"ach", reference:"ACH-001", source:"Operating", payer:"Demo",
+      received:"2025-02-01", amount:5000, verified:true, allocations:[{invoiceId,cents:5000}],
+    });
+    expect(receipt.status).toBe(200);
+    const refused = await api("/backups/restore", {fileName:before.body.fileName, confirm:before.body.fileName});
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toBe("receipt_conflict");
+    const after = await createBackup(db,tenantId,{dir,label:"after-payment"});
+    await restoreBackup(db,after.path,{dir});
+    token=(await api("/auth/login",owner)).body.token;
+    expect((await api("/receipts")).body.invoices[0].balance).toBe(5000);
+    expect((await api("/receipts/reverse",{id:receipt.body.id,reason:"Deposit returned"})).status).toBe(200);
+    await expect(restoreBackup(db,after.path,{dir})).rejects.toMatchObject({code:"receipt_conflict"});
+    expect((await api("/receipts")).body.invoices[0].balance).toBe(10000);
+  },30000);
+
   it("retains a second sandbox settlement across restore and blocks new collection until reconciled", async () => {
     const [customer] = await db.insert(customers).values({ tenantId, name: "Fictional Customer" }).returning();
     const [invoice] = await db.insert(invoices).values({
