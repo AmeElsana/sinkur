@@ -22,6 +22,25 @@ The integration run used a disposable tenant, in-memory credential store, fixtur
 - [Recovery](../apps/api/test/integration/restore-gates.test.ts) restored an older snapshot over an existing business. Prior sessions expired, new access decisions survived, and an unmatched second sandbox receipt blocked collection until reconciliation.
 - Critical findings 1 and 2 still require live identity and external processor sandbox evidence. A fresh installation lacks the previous database's current grants and settlement evidence. Live mailbox OAuth, signed installers, Task Scheduler registration, portable runtime download and macOS startup were outside this run.
 
+## Pre-merge walkthrough fixes (2027-01-01)
+
+A fresh install of the PR branch was run as a new customer: launcher on an empty data folder, as an unprivileged user. It went owner sign-up, setup, importing sample emails, confirming them, creating a job, then Today, Jobs and Customers. Fixes from that run:
+
+- Confirmed work orders in the Project inbox can now become jobs. **Create job** pre-fills the customer (new or matched by email), the reference and the scope from the email. The job stays open unless the source says completed or canceled, and the service date is left empty unless someone enters one. It reuses the existing publish endpoint, so a job is created only once and a conflicting change is refused.
+- The Today briefing says "No open jobs yet" on an empty workspace instead of "All open jobs have been scheduled".
+- Creating the owner records a sign-in time.
+- The launcher reports 0.8.0 and passes its version to the API for license renewals.
+- The job page shows the customer's name, and the timeline says "Job created from imported work order" for open jobs.
+- The run instructions include the web build step.
+
+| Check | Result |
+| --- | --- |
+| Typecheck | Pass |
+| Domain / API unit / launcher | 37/37, 43/43, 13/13 |
+| Integration | 61/61. New: confirmed work order becomes an open job for a new customer, once; re-linking returns the same customer; a conflicting republish is refused. Owner sign-in time is set at creation. |
+| Smoke | 23/23 |
+| Walkthrough (fresh launcher install) | Email → confirmed work order → Create job → job WO-1024, open, customer Jamie Example → Today shows "1 job needs a visit time" |
+
 ## Phase 8: licensing and commercial accounts (2026-12-31)
 
 | Check | Result |

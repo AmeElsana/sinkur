@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import "./workspace.css";
+import { CreateJob, type Customer } from "./create-job";
 
-type Doc={id:string;sourceName:string;subject:string;sender:string;excerpt:string;kind:string;orderRef:string|null;vendor:string|null;amountCents:number|null;currency:string|null;progress:string|null;warning:string|null;reviewedAt:string|null;sourceDate:string|null;createdAt:string;invoiceRef:string|null;legacyInvoiceId:string|null;legacyJobId:string|null;customerId:string|null};
-export type Workspace={documents:Doc[];imapConfigured:boolean};
+type Doc={id:string;sourceName:string;subject:string;sender:string;excerpt:string;kind:string;orderRef:string|null;vendor:string|null;amountCents:number|null;currency:string|null;progress:string|null;warning:string|null;reviewedAt:string|null;sourceDate:string|null;createdAt:string;invoiceRef:string|null;legacyInvoiceId:string|null;legacyJobId:string|null;customerId:string|null;clientName:string|null;clientEmail:string|null;clientPhone:string|null;documentDescription:string|null};
+export type Workspace={documents:Doc[];imapConfigured:boolean;customers?:Customer[]};
 const statuses=["not_started","in_progress","blocked","completed","canceled"];
 const label=(s:string|null)=>s?s.replaceAll("_"," "):"Not specified";
 const money=(c:number|null,cur:string|null)=>c===null?"—":`${cur??"?"} ${(c/100).toFixed(2)}`;
@@ -33,7 +34,7 @@ function Review({doc,close,onSave}:{doc:Doc;close:()=>void;onSave:()=>void}){
  </form>;
 }
 export function EmailWorkspace({data}:{data:Workspace|null}){
- const router=useRouter();const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[review,setReview]=useState<string|null>(null),[files,setFiles]=useState<File[]>([]),[paste,setPaste]=useState("");
+ const router=useRouter();const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[review,setReview]=useState<string|null>(null),[jobFor,setJobFor]=useState<string|null>(null),[files,setFiles]=useState<File[]>([]),[paste,setPaste]=useState("");
  const docs=data?.documents??[],confirmed=docs.filter(d=>d.reviewedAt),pending=docs.filter(d=>!d.reviewedAt),receipts=confirmed.filter(d=>d.kind==="receipt");
  const refs=[...new Set(confirmed.filter(d=>(d.kind==="work_order"||d.kind==="update")&&d.orderRef).map(d=>d.orderRef!))];
  const projects=refs.map(ref=>{const updates=confirmed.filter(d=>d.orderRef===ref&&(d.kind==="work_order"||d.kind==="update")).sort((a,b)=>Date.parse(b.sourceDate??b.createdAt)-Date.parse(a.sourceDate??a.createdAt));const latest=updates.find(d=>d.progress);const r=receipts.filter(d=>d.orderRef===ref);return {ref,progress:latest?.progress??null,source:latest?.subject??updates[0]?.subject??"",documents:updates.length,receipts:r};});
@@ -52,7 +53,8 @@ export function EmailWorkspace({data}:{data:Workspace|null}){
  {review&&docs.find(d=>d.id===review)&&<Review key={review} doc={docs.find(d=>d.id===review)!} close={()=>setReview(null)} onSave={()=>{setReview(null);router.refresh();}}/>}
  <section><h2>Projects</h2><div className="digest-table"><table><thead><tr><th>Work order</th><th>Progress</th><th>Latest status source</th><th>Receipts</th><th>Expenses</th></tr></thead><tbody>{projects.map(p=><tr key={p.ref}><td>{p.ref}</td><td><span className="digest-status">{label(p.progress)}</span></td><td>{p.source}</td><td>{p.receipts.length}</td><td>{totals(p.receipts)}</td></tr>)}</tbody></table>{!projects.length&&<p className="digest-empty">Confirm a work order or progress update to start tracking a project.</p>}</div></section>
  <section><h2>Receipt register</h2><div className="digest-table"><table><thead><tr><th>Receipt</th><th>Vendor</th><th>Reference</th><th>Amount</th><th>Action</th></tr></thead><tbody>{receipts.map(d=><tr key={d.id}><td>{d.subject}</td><td>{d.vendor??"—"}</td><td>{d.orderRef??"Unmatched"}</td><td>{money(d.amountCents,d.currency)}</td><td><button className="btn" onClick={()=>setReview(d.id)}>Edit</button></td></tr>)}</tbody></table>{!receipts.length&&<p className="digest-empty">No confirmed receipts.</p>}</div></section>
- <section><h2>Confirmed work orders & updates</h2><div className="digest-table"><table><thead><tr><th>Source</th><th>Reference</th><th>Status</th><th>Action</th></tr></thead><tbody>{confirmed.filter(d=>d.kind==="work_order"||d.kind==="update").map(d=><tr key={d.id}><td>{d.subject}</td><td>{d.orderRef}</td><td>{label(d.progress)}</td><td>{d.legacyJobId?<Link href={"/jobs/"+d.legacyJobId}>View job</Link>:<button className="btn" onClick={()=>setReview(d.id)}>Edit</button>}</td></tr>)}</tbody></table></div></section>
+ <section><h2>Confirmed work orders & updates</h2><div className="digest-table"><table><thead><tr><th>Source</th><th>Reference</th><th>Status</th><th>Action</th></tr></thead><tbody>{confirmed.filter(d=>d.kind==="work_order"||d.kind==="update").map(d=><tr key={d.id}><td>{d.subject}</td><td>{d.orderRef}</td><td>{label(d.progress)}</td><td>{d.legacyJobId?<Link href={"/jobs/"+d.legacyJobId}>View job</Link>:<div className="digest-actions">{d.kind==="work_order"&&d.orderRef&&data?.customers&&<button className="btn btn-primary" onClick={()=>{setReview(null);setJobFor(d.id);}}>Create job</button>}<button className="btn" onClick={()=>{setJobFor(null);setReview(d.id);}}>Edit</button></div>}</td></tr>)}</tbody></table></div></section>
+ {jobFor&&docs.find(d=>d.id===jobFor)&&<CreateJob key={jobFor} doc={docs.find(d=>d.id===jobFor)!} customers={data?.customers??[]} close={()=>setJobFor(null)} onDone={id=>{setJobFor(null);router.push("/jobs/"+id);}}/>}
  <section><h2>Imported invoices</h2><div className="digest-table"><table><thead><tr><th>Invoice</th><th>Reference</th><th>Original amount</th><th>Record</th></tr></thead><tbody>{confirmed.filter(d=>d.kind==="invoice").map(d=><tr key={d.id}><td>{d.subject}</td><td>{d.invoiceRef??"—"}</td><td>{money(d.amountCents,d.currency)}</td><td>{d.legacyInvoiceId?<Link href={"/invoices/"+d.legacyInvoiceId}>View invoice</Link>:"Pending"}</td></tr>)}</tbody></table></div></section>
  </main>;
 }
