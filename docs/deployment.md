@@ -27,7 +27,7 @@ Since Phase 7, everyone signs in with a local account. On the first start the br
 `sinkur start` does the following:
 
 1. Starts Sinkur's own PostgreSQL 16 (the `embedded-postgres` package; no separate database install). It listens on 127.0.0.1 only.
-2. Applies database migrations, which are additive and backward-compatible.
+2. Applies pending database migrations. Migration 0023 replaces the work order index to allow separate jobs per property. Once a reference spans several units, older versions can associate records with the wrong unit. Keep a pre-update backup and use a version with unit-aware matching.
 3. Creates the business on first run.
 4. Starts the background service (API) and the web app. Each is restarted if it stops, with backoff from 1 to 30 seconds.
 5. Takes a backup once a day and keeps the last 14.
@@ -49,7 +49,7 @@ The launcher refuses to run as root or administrator, and so does PostgreSQL.
 
 | Platform | Folder |
 | --- | --- |
-| Windows | `%APPDATA%\Sinkur` |
+| Windows | `%APPDATA%\Sinkur` for the direct launcher, `%LOCALAPPDATA%\Sinkur` for the portable start script |
 | macOS | `~/Library/Application Support/Sinkur` |
 | Linux | `~/.local/share/sinkur` (or `$XDG_DATA_HOME/sinkur`) |
 
@@ -127,11 +127,9 @@ It does not hold:
 
 After restoring on another computer, reconnect mailboxes under **Email accounts**. Sinkur marks them "Reconnect needed".
 
-A restore:
+The restore command checks file integrity and migration compatibility before replacing business records in a transaction. The Settings page accepts only the current business's backups.
 
-- runs in one transaction, so all of it is applied or none;
-- refuses damaged or truncated files, backups of a different business, and backups from a newer Sinkur version;
-- takes a safety backup of the current data first, so a restore can be undone.
+When restoring over an existing business, Sinkur saves a safety backup and signs everyone out. Current accounts, passwords, permissions, revocations and network settings stay in place. A first restore of that business on a different installation imports the access state in the backup. Review access before sharing the installation. Reconcile external receipts before collecting payments. The local sandbox rehearsal alone cannot verify external settlement history.
 
 To move to a new computer:
 

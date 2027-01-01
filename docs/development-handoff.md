@@ -4,11 +4,11 @@ Read this first when resuming work with no prior context.
 
 ## Where things stand
 
-- **Branch:** `feature/sinkur-implementation`, based on main `4a962c9` plus the roadmap commit `03e1540`.
+- **Development baseline** is `stabilization/sinkur-implementation` at code checkpoint `e728dd6`, based on `feature/sinkur-implementation` at `cba96ee`. Use synthetic data until the two external recovery proofs are complete.
 - **Latest verified checkpoint:** see the newest entry in [testing-results.md](testing-results.md).
 - **Status by feature:** [implementation-status.md](implementation-status.md).
 - **Plan:** [designs/sinkur-development-roadmap.md](designs/sinkur-development-roadmap.md).
-- **GitHub push access:** as of 2026-12-31 the development session could read `AmeElsana/sinkur` but pushes were refused (the Claude GitHub App is not installed for the repository, or the connected account lacks write access). Commits are kept locally and exported as a Git bundle until pushing works. Check `git log origin/feature/sinkur-implementation` before assuming anything is published.
+- **GitHub** supplied the implementation branch through `cba96ee`. The Windows stabilization checkpoint was tested locally.
 
 ## Environment
 
@@ -59,12 +59,12 @@ Run Playwright smoke tests against the production build (`node apps/web/server.m
 
 ## Next action
 
-All eight roadmap phases are implemented in the app. What remains needs decisions or accounts the development session does not have:
+Prioritize the following work before a pilot.
 
-1. Push access to `AmeElsana/sinkur` (install the Claude GitHub App or grant write access), then open a PR from `feature/sinkur-implementation`.
+1. Complete findings 1 and 2 in [the closure test plan](38-closure-test-plan.md) with the identity provider and external payment sandbox. Check both same-business recovery and a new installation. Verify signed webhooks against original request bytes and ensure collection cannot proceed when processor status is uncertain.
 2. Register Google and Microsoft OAuth clients for mail ([oauth-setup.md](oauth-setup.md)).
 3. Build the hosted account portal and license server against the API described in [deployment.md](deployment.md#licensing-and-sinkur-accounts). Generate the license and release signing keys and store them offline.
 4. Native installers and code signing (an Apple Developer ID and a Windows certificate), built on Windows and macOS machines.
-5. Pilot with A & B Decorating on a copy of their real mail, once authorized.
+5. Keep using synthetic mail until the required recovery proofs pass and the pilot owner authorizes real data.
 
 Integration tests for licensing need `SINKUR_TEST_LICENSE_KEY` (a throwaway Ed25519 private key). The API must run with the matching `SINKUR_LICENSE_PUBLIC_KEY` and `SINKUR_LICENSE_SERVER=http://127.0.0.1:4399`. Without them, the licensing suite is skipped.

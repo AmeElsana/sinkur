@@ -2,6 +2,26 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Windows stabilization · 2027-01-01 UTC
+
+Tested `e728dd6` on `stabilization/sinkur-implementation`, based on `cba96ee`. Windows, Node 24.14.0, pnpm 9.15.0 via Corepack, embedded PostgreSQL 16 and headless Chrome. All data and accounts were synthetic. The API and browser ran on loopback. Production email and payment credentials were absent.
+
+| Check | Result |
+| --- | --- |
+| `corepack pnpm -r typecheck` and `corepack pnpm -r build` | Passed |
+| `corepack pnpm --filter @sinkur/domain --filter @sinkur/launcher -r test` | 37 domain and 14 launcher tests passed |
+| `corepack pnpm --filter @sinkur/api exec vitest run --exclude 'test/integration/**'` | 44 passed |
+| `corepack pnpm --filter @sinkur/api exec vitest run test/integration --no-file-parallelism --testTimeout=30000` | 63 passed in 28 files |
+| `corepack pnpm --filter @sinkur/web test:smoke` | 24 passed against the production web build |
+| `corepack pnpm --filter @sinkur/web exec playwright test e2e/accounts.spec.ts` | 1 passed against a separate first-run installation. Covered owner setup, sign-in on the original host, technician password change, access limits and logout. |
+| `node apps/launcher/bin/sinkur.mjs` with `start --background`, `status`, `backup`, `stop`, `status` | 24 migrations on a fresh database, responding web app, automatic and manual backups, clean stop. The migration from the previous 23-entry journal also passed during development. |
+
+The integration run used a disposable tenant, in-memory credential store, fixture mail, disabled scheduler, membership and payment sandbox flags and a local test license server. The browser used the same tenant after integration. For the accounts test, `ACCOUNTS_BASE_URL` pointed to the second instance on 127.0.0.1.
+
+- [Record review](../apps/api/test/integration/records-review.test.ts) verified three units under one work order, one scheduling task per unit, corrected revisions, dispatch through invoice issue on one unit and explicit selection for ambiguous historical billing. Existing incorrect links, if any, require manual review.
+- [Recovery](../apps/api/test/integration/restore-gates.test.ts) restored an older snapshot over an existing business. Prior sessions expired, new access decisions survived, and an unmatched second sandbox receipt blocked collection until reconciliation.
+- Critical findings 1 and 2 still require live identity and external processor sandbox evidence. A fresh installation lacks the previous database's current grants and settlement evidence. Live mailbox OAuth, signed installers, Task Scheduler registration, portable runtime download and macOS startup were outside this run.
+
 ## Phase 8: licensing and commercial accounts (2026-12-31)
 
 | Check | Result |
