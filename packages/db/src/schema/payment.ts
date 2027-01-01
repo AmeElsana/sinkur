@@ -11,6 +11,7 @@ export const payments = pgTable("payments", {
     .notNull()
     .references(() => invoices.id, { onDelete: "restrict" }),
   status: text("status").notNull(),
+  receiptId: uuid("receipt_id"),
   method: text("method").notNull(),
   amountCents: integer("amount_cents").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

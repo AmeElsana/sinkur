@@ -13,7 +13,7 @@ describe.runIf(Boolean(tenant&&process.env.RUN_INTEGRATION_TESTS))("field copilo
   const j=await post("/jobs",{customerId:(await c.json()).id,type:"service_call"});expect(j.status).toBe(201);const job=(await j.json()).id;
   const path="/field-copilot/jobs/"+job;
   expect((await fetch(root+path,{headers:tech})).status).toBe(403);
-  expect((await post("/jobs/"+job+"/schedule",{technicianClerkUserId:techId})).status).toBe(200);
+  expect((await post("/jobs/"+job+"/schedule",{technicianClerkUserId:techId,scheduledAt:"2043-04-01T12:00:00Z"})).status).toBe(200);
   const list=await(await fetch(root+"/field-copilot/jobs",{headers:tech})).json();expect(list.items.some((r:{id:string})=>r.id===job)).toBe(true);
   const report={submissionKey:randomUUID(),confirmed:true,notes:"Replaced filter",lines:[{kind:"part",description:"Filter",quantity:2,unitPriceCents:2500}],photos:[{mime:"image/png",data:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aR8sAAAAASUVORK5CYII=",caption:"Evidence photograph"}]};
   const saved=await post(path+"/reports",report,tech);expect(saved.status).toBe(201);const result=await saved.json();expect(result.preview.totalCents).toBe(5000);

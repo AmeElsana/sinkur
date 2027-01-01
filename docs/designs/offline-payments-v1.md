@@ -1,0 +1,14 @@
+# Contractor receipts and reconciliation
+
+Status: Approved for local synthetic pilot
+
+Phase 4 of [first release](sinkur-first-sellable-release.md). Local synthetic pilot. No payment initiation. Use [acceptance](../35-acceptance-criteria-master.md) and [permissions](../13-permissions-model.md).
+
+Office billing staff open /invoices/receipts. Admins set public ACH, wire and check directions for printable invoices. Direct customers to a verified contact for sensitive details. Never ask for online banking credentials. Use the invoice reference for remittance.
+
+Migration 0027 stores tenant-scoped receipts and links payments to a receipt. POST /v1/tenants/:tenantId/receipts/import accepts UTF-8 CSV (Date, Amount, Reference, Description), OFX and QFX posted credits with stable IDs. Require positive integer cents, validated dates and source reference. Skip debits, report duplicates, reject malformed imports atomically. GET receipts shows pending deposits, open USD invoices and matching mailbox evidence. Suggest exact invoice references and amount matches, never auto-post. An email alone never proves payment.
+
+POST receipts/post accepts a manual cash, check, ACH or wire receipt or an imported deposit ID. Require explicit confirmation, reference, date, payer, total and positive allocations totaling the receipt for one customer. Hold unmatched excess pending. Lock receipt then tenant invoices in stable order. Recheck balances and settlement gate before writing payments, attempts and timeline in one transaction. Reject duplicate references across existing cash and new flows. Admin reversal retains evidence, records reason and recomputes balances. Test permissions, tenant boundaries, duplicate imports, races, split payments, reversals, matching and print instructions with disposable data. Extend Playwright smoke.
+
+## Review decisions
+Use apps/api/src/routes/v1/receipts.ts, apps/web/app/(office)/invoices/receipts, API integration and browser smoke tests. All operations require office.access and billing.finalize, with the existing dispatcher fallback in development. POST instructions and POST reverse also require Admin and settings.manage. The print view reads instructions with office access. Only records.review users see matched remittance summaries and may attach a source. Require explicit verification of a posted bank credit or physical cash, including source account alias, payer and date. Preserve original deposit fields. Tenant-wide trimmed case-insensitive references are reserved across cash, imports and reversals. Resolve conflicting references manually. Reject unresolved settlement attempts and orphan settlements. Hold the whole deposit if there is excess. Reverse all allocations once, retain original payments and audit actor, time and reason. Reversed references stay reserved. No live funds or hosted checkout.

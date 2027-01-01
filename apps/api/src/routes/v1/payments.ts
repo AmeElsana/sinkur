@@ -24,6 +24,8 @@ import {
   refreshInvoicePaymentStatus,
 } from "../../lib/invoice-balance.js";
 
+import { referenceUsed, registerReceipts } from "./receipts.js";
+
 interface CollectBody {
   invoiceId: string;
   method: "cash" | "card";
@@ -86,6 +88,7 @@ async function invoiceBalanceCents(db: Db, tenantId: string, invoiceId: string) 
 }
 
 export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
+  registerReceipts(app, db);
   app.get<{ Params: { tenantId: string; invoiceId: string } }>(
     "/v1/tenants/:tenantId/invoices/:invoiceId/payments",
     async (request, reply) => {
@@ -128,7 +131,7 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
 
       return withIdempotency(db, request, reply, tenantId, true, request.body, async () => {
         const body = request.body;
-        if (!body?.invoiceId || !body.method) {
+        if (!body?.invoiceId || !["cash","card"].includes(body.method)) {
           return { status: 400, body: { error: "invalid_body" } as object };
         }
 
@@ -210,6 +213,7 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
         const receipt = body.receiptReference!.trim();
 
         return await db.transaction(async (tx) => {
+          if (await referenceUsed(tx,tenantId,receipt)) return {status:409,body:{error:"duplicate_receipt"} as object};
           await tx.execute(sql`select id from invoices where tenant_id=${tenantId} and id=${body.invoiceId} for update`);
           const [current]=await tx.select({status:invoices.status}).from(invoices).where(and(eq(invoices.tenantId,tenantId),eq(invoices.id,body.invoiceId)));
           const remaining=await invoiceBalanceCents(tx as unknown as Db,tenantId,body.invoiceId);

@@ -46,6 +46,7 @@ export default async function InvoicesPage({
     <>
       <PageHeader title="Invoices" lead="All invoices by status, including imported opening invoices." />
       <div className="btn-group" style={{ marginBottom: "var(--space-6)" }}>
+        <Link className="btn btn-secondary" href="/invoices/receipts">Payments &amp; reconciliation</Link>
         {STATUSES.map((s) => (
           <Link
             key={s || "all"}

@@ -68,3 +68,6 @@ Define each new role through explicit entity actions, field visibility, tenant a
 8. Dispatch can flag a duplicate customer. Only Admin can resolve identity or archive an eligible customer. An outstanding invoice blocks archival for Admin as well.
 9. An Admin can review and authorize an eligible refund. A Dispatcher request alone leaves the balance intact. Audit evidence preserves both actors and the confirmed outcome.
 10. Attempts by any staff role to hard-delete any matrix entity, directly append a timeline event or edit a historical event are denied. An authorized correction adds a traceable entry and preserves the original.
+
+## Local receipt pilot
+For fictional records only, office staff with billing.finalize may attest to verified posted ACH, wire and cleared check deposits or cash, then reconcile invoices. See [receipt controls](designs/offline-payments-v1.md). Email evidence alone cannot settle a balance.

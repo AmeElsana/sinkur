@@ -59,7 +59,7 @@ export async function refreshInvoicePaymentStatus(
     tenantId,
     aggregateType: invoice.jobId?"job":"customer",
     aggregateId: invoice.jobId??invoice.customerId,
-    eventType: nextStatus === "paid" ? "invoice_paid" : "invoice_partially_paid",
+    eventType: nextStatus === "paid" ? "invoice_paid" : nextStatus === "issued" ? "invoice_reopened" : "invoice_partially_paid",
     actorSubject,
     payload: { invoiceId, paidCents: paid, totalCents: total },
   });

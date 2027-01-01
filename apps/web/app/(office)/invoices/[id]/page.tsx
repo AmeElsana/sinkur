@@ -109,13 +109,16 @@ export default async function InvoicePage({
             </ul>
           </section>
 
+          {!fieldView && balanceDue > 0 && ["issued","partially_paid"].includes(invoice.status) && (
+            <Link className="btn btn-secondary" href={`/invoices/receipts?invoice=${invoice.id}`}>Record ACH, check, wire or cash</Link>
+          )}
           {payments && payments.items.length > 0 ? (
             <section style={{ marginTop: "var(--space-8)" }}>
               <h2 className="section-title">Payments</h2>
               <ul className="invoice-lines">
                 {payments.items.map((p) => (
                   <li key={p.id}>
-                    <span style={{ textTransform: "capitalize" }}>{p.method}</span>
+                    <span style={{ textTransform: "capitalize" }}>{p.method}{p.status === "reversed" ? " · Reversed" : ""}</span>
                     <span className="amount">{formatMoney(p.amountCents)}</span>
                   </li>
                 ))}
