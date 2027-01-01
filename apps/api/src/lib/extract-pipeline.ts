@@ -48,6 +48,10 @@ export async function storeExtraction(db: Db, input: StoreInput) {
   const rule = rules.find((r) => r.matchType === "sender_email") ?? rules[0];
   const classification = rule?.action.classification ?? record.classification;
   const fingerprint = contentFingerprint(record, input.attachmentHashes, sender);
+  // A sender may use one work order for several units. Keep each review queue entry
+  // independent, including when a reviewer has corrected an earlier unit.
+  const unitKey = record.property?.value.unitKey ?? null;
+  const sameLocation = unitKey ? eq(extractedRecords.unitKey, unitKey) : isNull(extractedRecords.unitKey);
   return db.transaction(async (tx) => {
     let status = "pending_review";
     let duplicateOfId: string | null = null;
@@ -56,30 +60,32 @@ export async function storeExtraction(db: Db, input: StoreInput) {
     if (classification !== "business" || rule?.action.ignore) status = "ignored";
     else {
       const [same] = await tx.select({ id: extractedRecords.id, duplicateOfId: extractedRecords.duplicateOfId }).from(extractedRecords)
-        .where(and(eq(extractedRecords.tenantId, tenantId), eq(extractedRecords.contentFingerprint, fingerprint), inArray(extractedRecords.status, ["pending_review", "accepted", "duplicate", "superseded"])))
+        .where(and(eq(extractedRecords.tenantId, tenantId), sameLocation, eq(extractedRecords.contentFingerprint, fingerprint), inArray(extractedRecords.status, ["pending_review", "accepted", "duplicate", "superseded"])))
         .orderBy(extractedRecords.createdAt).limit(1);
       if (same) { status = "duplicate"; duplicateOfId = same.duplicateOfId ?? same.id; }
       else if (record.workOrderNumber) {
-        const prior = await tx.select().from(extractedRecords)
-          .where(and(eq(extractedRecords.tenantId, tenantId), eq(extractedRecords.workOrderNumber, record.workOrderNumber.value), inArray(extractedRecords.status, ["pending_review", "accepted", "superseded"])))
-          .orderBy(desc(extractedRecords.revision), desc(extractedRecords.createdAt));
-        // Same number from a different building and a different sender is a different customer's work order.
-        const latest = prior.find((p) => !p.buildingKey || !record.property || p.buildingKey === record.property.value.buildingKey || (p.senderEmail?.split("@")[1] ?? null) === domain);
+        const [latest] = await tx.select().from(extractedRecords)
+          .where(and(eq(extractedRecords.tenantId, tenantId), sameLocation, eq(extractedRecords.workOrderNumber, record.workOrderNumber.value), inArray(extractedRecords.status, ["pending_review", "accepted", "superseded"])))
+          .orderBy(desc(extractedRecords.revision), desc(extractedRecords.createdAt)).limit(1);
         if (latest && (record.kind === "work_order" || record.kind === latest.kind)) {
           revisionOfId = latest.id;
           revision = latest.revision + 1;
           record.warnings.unshift(`Revised work order (revision ${revision}). Compare with the earlier version before accepting.`);
-          if (latest.status === "pending_review") await tx.update(extractedRecords).set({ status: "superseded", updatedAt: new Date() }).where(eq(extractedRecords.id, latest.id));
         }
       }
     }
     const [row] = await tx.insert(extractedRecords).values({
       tenantId, sourceType: input.sourceType, sourceId: input.sourceId, sourceFingerprint: input.sourceFingerprint, contentFingerprint: fingerprint,
       senderEmail: sender, classification, kind: record.kind, data: record as unknown as Record<string, unknown>,
-      workOrderNumber: record.workOrderNumber?.value ?? null, buildingKey: record.property?.value.buildingKey ?? null, unitKey: record.property?.value.unitKey ?? null,
+      workOrderNumber: record.workOrderNumber?.value ?? null, buildingKey: record.property?.value.buildingKey ?? null, unitKey,
       priority: record.priority.value, score: record.score, status, duplicateOfId, revisionOfId, revision, receivedAt: input.receivedAt,
       customerId: rule?.action.customerId ?? null,
     }).onConflictDoNothing({ target: [extractedRecords.tenantId, extractedRecords.sourceFingerprint] }).returning();
+    // Replaying an already processed source must never displace a pending review.
+    if (row && revisionOfId) {
+      await tx.update(extractedRecords).set({ status: "superseded", updatedAt: new Date() })
+        .where(and(eq(extractedRecords.tenantId, tenantId), eq(extractedRecords.id, revisionOfId), sameLocation, eq(extractedRecords.status, "pending_review")));
+    }
     return row ?? null;
   });
 }

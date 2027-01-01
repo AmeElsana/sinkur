@@ -2,6 +2,11 @@ import { describe,it,expect } from "vitest";
 import { digestFile,extract } from "../../src/lib/email-digest.js";
 const source={sourceName:"example.txt",subject:"Work order",sender:"",fingerprint:"x",text:"Work order: WO-123\nVendor: Demo Co\nStatus: In progress"};
 describe("email digestion",()=>{
+ it("keeps labeled document references when filenames also contain numbers",()=>{
+   expect(extract({...source,subject:"historic-job-2026.txt"}).orderRef).toBe("WO-123");
+   expect(extract({...source,subject:"historic-invoice-2026.txt",text:"Invoice: INV-021\nWork order: WO-123"}))
+     .toMatchObject({invoiceRef:"INV-021",orderRef:"WO-123"});
+ });
  it("extracts explicit work-order reference and status",()=>{
    expect(extract(source)).toMatchObject({kind:"work_order",orderRef:"WO-123",vendor:"Demo Co",progress:"in_progress",amountCents:null});
  });

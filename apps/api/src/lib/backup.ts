@@ -21,6 +21,10 @@ import { backupDir } from "./data-dir.js";
 export const BACKUP_VERSION = 1;
 // Sessions, the backup log and the commercial license belong to this installation, not to the business records.
 const SKIP = new Set(["auth_sessions", "backup_runs", "commercial_license", "__drizzle_migrations"]);
+// A first restore on a new installation needs the accounts. A data rewind on this
+// installation must never undo a revocation, password change or network decision.
+const CURRENT_ACCESS = new Set(["staff_memberships", "membership_revocations", "local_users", "security_settings"]);
+const SETTLEMENTS = "processor_sandbox_settlements";
 const NAME = /^sinkur-[0-9a-f-]{36}-\d{8}T\d{6}Z(-[a-z-]+)?\.sinkurbackup$/;
 
 export type BackupResult = { fileName: string; path: string; bytes: number; rows: number; sha256: string; tables: Record<string, number> };
@@ -184,17 +188,36 @@ export type RestoreResult = { tenantId: string; rows: number; tables: Record<str
  * A safety backup of the current data is taken first (when the business exists), so a restore can itself be undone.
  */
 export async function restoreBackup(db: Db, path: string, opts: { expectTenantId?: string; dir?: string; credentialExists?: (ref: string) => Promise<boolean> } = {}): Promise<RestoreResult> {
-  const { manifest, data, rows } = await readBackup(path);
+  const { manifest, data } = await readBackup(path);
   if (opts.expectTenantId && manifest.tenantId !== opts.expectTenantId) throw Object.assign(new Error("This backup belongs to a different business."), { code: "wrong_tenant" });
   const current = await migrationCount(db);
   if (manifest.migrations > current) throw Object.assign(new Error("This backup was made by a newer version of Sinkur. Update Sinkur, then restore."), { code: "newer_backup" });
   const tenantId = manifest.tenantId;
+  for (const [table, records] of data) {
+    const key = table === "tenants" ? "id" : "tenant_id";
+    if (records.some((row) => (row as Record<string, unknown>)?.[key] !== tenantId.toLowerCase())) {
+      throw Object.assign(new Error("A backup record belongs to a different business."), { code: "wrong_tenant" });
+    }
+  }
   const [exists] = (await db.execute(sql`select 1 as ok from tenants where id = ${tenantId}`)) as unknown as { ok: number }[];
   const safety = exists ? await createBackup(db, tenantId, { label: "before-restore", dir: opts.dir }) : null;
   const order = await tenantTablesInOrder(db);
+  const restoreTables = exists ? order.filter((t) => !CURRENT_ACCESS.has(t)) : order;
   const counts: Record<string, number> = {};
   await db.transaction(async (tx) => {
-    for (const t of [...order].reverse()) await tx.execute(sql`delete from ${sql.raw(q(t))} where tenant_id = ${tenantId}`);
+    // New sessions and sandbox receipts take a foreign key lock on this business.
+    if (exists) await tx.execute(sql`select id from tenants where id = ${tenantId} for update`);
+    // In the sandbox this ledger stands in for a processor outside the backup.
+    // Deleting invoices nulls its foreign keys. Save the links for invoices that return.
+    const links = exists ? await tx.execute(sql`
+      select id, invoice_id from processor_sandbox_settlements
+      where tenant_id = ${tenantId} and invoice_id is not null for update
+    `) : [];
+    if (exists) await tx.execute(sql`delete from auth_sessions where tenant_id = ${tenantId}`);
+    for (const t of [...restoreTables].reverse()) {
+      if (t === SETTLEMENTS) continue;
+      await tx.execute(sql`delete from ${sql.raw(q(t))} where tenant_id = ${tenantId}`);
+    }
     // Keep the business row (so its backup log survives) and bring its fields back to the backup's values.
     const tenantRow = data.get("tenants")?.[0];
     if (!tenantRow) throw new Error("The backup has no business record.");
@@ -202,7 +225,14 @@ export async function restoreBackup(db: Db, path: string, opts: { expectTenantId
     if (exists) await tx.execute(sql`update tenants set (${sql.raw(tenantCols)}) = (select ${sql.raw(tenantCols)} from json_populate_record(null::tenants, ${JSON.stringify(tenantRow)}::json)) where id = ${tenantId}`);
     else await tx.execute(sql`insert into tenants (${sql.raw(tenantCols)}) select ${sql.raw(tenantCols)} from json_populate_record(null::tenants, ${JSON.stringify(tenantRow)}::json)`);
     counts.tenants = 1;
-    for (const t of order) {
+    for (const t of restoreTables) {
+      // Invoice rows precede settlements in the foreign key order.
+      if (t === SETTLEMENTS && links.length) await tx.execute(sql`
+        update processor_sandbox_settlements s set invoice_id = i.id
+        from json_to_recordset(${JSON.stringify(links)}::json) as l(id uuid, invoice_id uuid)
+        join invoices i on i.id = l.invoice_id and i.tenant_id = ${tenantId}
+        where s.id = l.id and s.tenant_id = ${tenantId}
+      `);
       const list = data.get(t) ?? [];
       counts[t] = list.length;
       if (!list.length) continue;
@@ -210,7 +240,18 @@ export async function restoreBackup(db: Db, path: string, opts: { expectTenantId
       const now = await columnsOf(tx as unknown as Db, t);
       const cols = now.filter((c) => manifest.tables[t]?.includes(c)).map(q).join(", ");
       // One statement per table so rows that point at other rows of the same table are checked together.
-      await tx.execute(sql`insert into ${sql.raw(q(t))} (${sql.raw(cols)}) select ${sql.raw(cols)} from json_populate_recordset(null::${sql.raw(q(t))}, ${JSON.stringify(list)}::json)`);
+      const insert = sql`insert into ${sql.raw(q(t))} (${sql.raw(cols)}) select ${sql.raw(cols)} from json_populate_recordset(null::${sql.raw(q(t))}, ${JSON.stringify(list)}::json)`;
+      if (exists && t === SETTLEMENTS) {
+        // Existing processor facts win. A safety backup can also relink an invoice
+        // absent from the previous restore without overwriting a newer association.
+        const result = await tx.execute(sql`${insert}
+          on conflict (tenant_id, processor_reference) do update set invoice_id = excluded.invoice_id
+          where processor_sandbox_settlements.invoice_id is null and excluded.invoice_id is not null
+          returning id`);
+        counts[t] = result.length;
+      } else {
+        await tx.execute(insert);
+      }
     }
     for (const t of Object.keys(manifest.tables)) if (t !== "tenants" && !order.includes(t) && (data.get(t)?.length ?? 0) > 0) throw new Error(`This version of Sinkur has no ${t} table; restore with the version that made the backup.`);
   });
@@ -222,6 +263,7 @@ export async function restoreBackup(db: Db, path: string, opts: { expectTenantId
     await db.execute(sql`update mail_accounts set status = 'needs_reauth', last_error = 'Restored from a backup. Reconnect this mailbox.', updated_at = now() where id = ${a.id}`);
     reconnect++;
   }
+  const rows = Object.values(counts).reduce((sum, n) => sum + n, 0);
   return { tenantId, rows, tables: counts, safetyBackup: safety?.fileName ?? null, mailAccountsToReconnect: reconnect };
 }
 

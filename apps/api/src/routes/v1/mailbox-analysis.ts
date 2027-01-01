@@ -112,7 +112,8 @@ export async function registerMailboxAnalysis(app:FastifyInstance,db:Db){
     }
    }
    const ref=c.orderRef??c.localRef;
-   const [existing]=await tx.select().from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,customerId!),eq(jobs.legacyWorkOrderRef,ref)));
+   const [existing, another] = await tx.select().from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,customerId!),eq(jobs.legacyWorkOrderRef,ref))).limit(2);
+   if (another) return {code:409, body:{error:"job_conflict", message:"Several units share this work order. Review the individual jobs before importing."}};
    if(existing&&existing.status!==b.status)return {code:409,body:{error:"job_conflict",message:"Matching work order already exists with different status; review its native job."}};
    const job=existing??(await tx.insert(jobs).values({tenantId,customerId:customerId!,type:"service_call",status:b.status,legacyWorkOrderRef:ref,legacyServiceDate:when,legacyDescription:b.description.trim(),legacyHistorical:b.status!=="unscheduled",createdAt:when??new Date()}).returning())[0]!;
    for(let i=0;i<c.messageIds.length;i+=500)await tx.update(mailboxMessages).set({publishedJobId:job.id}).where(and(eq(mailboxMessages.tenantId,tenantId),eq(mailboxMessages.mailboxAddress,account),inArray(mailboxMessages.id,c.messageIds.slice(i,i+500))));

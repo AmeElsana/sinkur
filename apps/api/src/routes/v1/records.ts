@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { customers, extractedRecords, extractionRules, jobs, mailboxMessages, properties, tasks, timelineEvents, type Db } from "@sinkur/db";
-import { isTerminal, normalizeUnit, type JobStatus } from "@sinkur/domain";
+import { isTerminal, normalizeStreet, normalizeUnit, type JobStatus } from "@sinkur/domain";
 import { requireDispatcher, requirePermission } from "../../plugins/tenant-auth.js";
 const canReview = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "records.review", requireDispatcher);
 import { recordTimeline } from "../../lib/timeline.js";
@@ -74,9 +74,10 @@ type Effective = ReturnType<typeof effective>;
 
 const keysFor = (e: Effective) => {
   if (!e.propertyLine1.value) return null;
-  const line1 = String(e.propertyLine1.value).toUpperCase().replace(/\s+/g, " ").trim();
-  const building = `${line1}|${e.postal.value ?? e.city.value ?? ""}`;
-  return { display: String(e.propertyLine1.value).replace(/\s+/g, " ").trim(), line1, unit: e.unit.value ? normalizeUnit(String(e.unit.value)) : null, building, unitKey: `${building}|${e.unit.value ? normalizeUnit(String(e.unit.value)) : ""}` };
+  const display = e.propertyLine1.value.replace(/\s+/g, " ").trim();
+  const building = `${normalizeStreet(display)}|${e.postal.value ?? e.city.value?.toUpperCase() ?? ""}`;
+  const unit = normalizeUnit(e.unit.value);
+  return { display, unit, building, unitKey: `${building}|${unit ?? ""}` };
 };
 
 /** A status claimed in email that disagrees with the job is shown as a conflict; Sinkur never changes job status from email. */
@@ -160,7 +161,16 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
       before[k] = k in r.corrections ? r.corrections[k] : (effective(r) as Record<string, { value: unknown }>)[k]?.value ?? null;
       if (checked.value === null && v === null) delete next[k]; else next[k] = checked.value;
     }
-    const [row] = await db.update(extractedRecords).set({ corrections: next, version: r.version + 1, updatedAt: new Date(), ...(next.kind ? { kind: String(next.kind) } : {}), ...(next.priority ? { priority: String(next.priority) } : {}), ...("workOrderNumber" in next ? { workOrderNumber: (next.workOrderNumber as string | null) ?? null } : {}) })
+    const fields = effective({ ...r, corrections: next });
+    const keys = keysFor(fields);
+    if ((r.jobId || r.propertyId) && keys?.unitKey !== keysFor(effective(r))?.unitKey) {
+      return reply.code(409).send({ error: "linked_record", message: "Return this record to review before changing its location." });
+    }
+    const [row] = await db.update(extractedRecords).set({
+      corrections: next, version: r.version + 1, updatedAt: new Date(),
+      buildingKey: keys?.building ?? null, unitKey: keys?.unitKey ?? null, workOrderNumber: fields.workOrderNumber.value,
+      ...(next.kind ? { kind: String(next.kind) } : {}), ...(next.priority ? { priority: String(next.priority) } : {}),
+    })
       .where(and(eq(extractedRecords.id, r.id), eq(extractedRecords.version, req.body?.version ?? -1))).returning();
     if (!row) return reply.code(409).send({ error: "version_conflict", message: "This record changed since you opened it. Reload and try again." });
     await audit(r.tenantId, r.id, "record_corrected", req.auth!.clerkUserId, { before, after: changes });
@@ -195,24 +205,35 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
       // Property: matched by exact unit key only. Distinct units never share a property.
       let propertyId: string | null = null;
       const keys = keysFor(e);
+      if (e.unit.value && !keys) {
+        throw Object.assign(new Error("Enter the street address before accepting a record for a specific unit."), { code: 400, error: "address_required" });
+      }
       if (keys) {
         const [p] = await tx.select({ id: properties.id }).from(properties).where(and(eq(properties.tenantId, tenantId), eq(properties.customerId, customerId), eq(properties.unitKey, keys.unitKey))).limit(1);
         propertyId = p?.id ?? (await tx.insert(properties).values({ tenantId, customerId, line1: keys.display, unit: keys.unit, city: String(e.city.value ?? ""), state: String(e.state.value ?? ""), postal: String(e.postal.value ?? ""), buildingKey: keys.building, unitKey: keys.unitKey }).returning({ id: properties.id }))[0]!.id;
       }
-      // Job: explicit link, the job of an earlier revision, a job with the same work order number, or a new job.
+      // A split or correction may retain both the work order and the revision
+      // pointer. Recheck the actual job's customer and property in both lookups.
+      const sameSite = and(eq(jobs.tenantId, tenantId), eq(jobs.customerId, customerId),
+        propertyId ? eq(jobs.propertyId, propertyId) : isNull(jobs.propertyId));
       let jobId = opts.jobId ?? null;
       let linkedExisting = false;
       if (!jobId && fresh.revisionOfId) {
-        const [prev] = await tx.select({ jobId: extractedRecords.jobId }).from(extractedRecords).where(eq(extractedRecords.id, fresh.revisionOfId));
+        const [prev] = await tx.select({ jobId: jobs.id }).from(extractedRecords)
+          .innerJoin(jobs, eq(jobs.id, extractedRecords.jobId))
+          .where(and(eq(extractedRecords.tenantId, tenantId), eq(extractedRecords.id, fresh.revisionOfId), sameSite));
         jobId = prev?.jobId ?? null;
       }
       if (!jobId && e.workOrderNumber.value) {
-        const [j] = await tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.tenantId, tenantId), eq(jobs.customerId, customerId), eq(jobs.legacyWorkOrderRef, String(e.workOrderNumber.value)))).limit(1);
+        const [j] = await tx.select({ id: jobs.id }).from(jobs).where(and(sameSite, eq(jobs.legacyWorkOrderRef, e.workOrderNumber.value))).limit(1);
         jobId = j?.id ?? null;
       }
       if (jobId) {
-        const [j] = await tx.select({ id: jobs.id, status: jobs.status }).from(jobs).where(and(eq(jobs.tenantId, tenantId), eq(jobs.id, jobId)));
+        const [j] = await tx.select({ id: jobs.id, status: jobs.status, customerId: jobs.customerId, propertyId: jobs.propertyId }).from(jobs).where(and(eq(jobs.tenantId, tenantId), eq(jobs.id, jobId)));
         if (!j) throw Object.assign(new Error("job_not_found"), { code: 400, error: "job_not_found" });
+        if (j.customerId !== customerId || (propertyId && j.propertyId !== propertyId)) {
+          throw Object.assign(new Error("This job belongs to a different customer or property."), { code: 409, error: "job_mismatch" });
+        }
         linkedExisting = true;
         // Linking never reopens or edits a job: closed jobs stay closed, manual job edits stay as they are.
         await recordTimeline(tx as unknown as Db, { tenantId, aggregateType: "job", aggregateId: j.id, eventType: "correspondence_linked", actorSubject: actor, payload: { recordId: fresh.id, kind: e.kind.value, revision: fresh.revision, jobStatusUnchanged: j.status } });
@@ -220,14 +241,15 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
         const priority = ["emergency", "high", "normal"].includes(String(e.priority.value)) ? String(e.priority.value) : "normal";
         const [j] = await tx.insert(jobs).values({ tenantId, customerId, propertyId, status: "unscheduled", type: "service_call", priority, originalWorkOrderDate: (e.originalWorkOrderDate.value as string | null) ?? null, requestedCompletionDate: (e.requestedCompletionDate.value as string | null) ?? null, legacyWorkOrderRef: (e.workOrderNumber.value as string | null) ?? null, legacyDescription: (e.scope.value as string | null)?.slice(0, 2000) ?? null }).returning({ id: jobs.id });
         jobId = j!.id;
-        // One scheduling task per work order. The source key keeps it from being recreated once done, even after re-sync or re-accept.
-        const taskKey = `job:${e.workOrderNumber.value ? `wo:${String(e.workOrderNumber.value).toUpperCase()}:${customerId}` : `record:${fresh.revisionOfId ?? fresh.id}`}:schedule`;
+        // Re-accepting the same work at this property must not regenerate a completed task.
+        const source = e.workOrderNumber.value ? `wo:${e.workOrderNumber.value.toUpperCase()}:${customerId}` : `record:${fresh.revisionOfId ?? fresh.id}`;
+        const taskKey = `job:${source}${propertyId ? `:property:${propertyId}` : ""}:schedule`;
         await tx.insert(tasks).values({ tenantId, jobId, propertyId, title: `Schedule ${e.workOrderNumber.value ? `work order ${e.workOrderNumber.value}` : "new request"}${priority === "emergency" ? " (emergency)" : ""}`, dueOn: (e.requestedCompletionDate.value as string | null) ?? null, source: "record", sourceKey: taskKey, createdBy: actor }).onConflictDoNothing();
         await recordTimeline(tx as unknown as Db, { tenantId, aggregateType: "job", aggregateId: j!.id, eventType: "job_created", actorSubject: actor, payload: { source: "email_record", recordId: fresh.id, originalWorkOrderDate: e.originalWorkOrderDate.value, requestedCompletionDate: e.requestedCompletionDate.value, priority: e.priority.value } });
       }
-      const [row] = await tx.update(extractedRecords).set({ status: "accepted", customerId, propertyId, jobId, reviewedAt: new Date(), reviewedBy: actor, version: fresh.version + 1, updatedAt: new Date() }).where(eq(extractedRecords.id, fresh.id)).returning();
+      const [row] = await tx.update(extractedRecords).set({ status: "accepted", customerId, propertyId, jobId, buildingKey: keys?.building ?? null, unitKey: keys?.unitKey ?? null, reviewedAt: new Date(), reviewedBy: actor, version: fresh.version + 1, updatedAt: new Date() }).where(eq(extractedRecords.id, fresh.id)).returning();
       // Copies of the same content follow the accepted record.
-      await tx.update(extractedRecords).set({ jobId, customerId, updatedAt: new Date() }).where(and(eq(extractedRecords.tenantId, tenantId), eq(extractedRecords.duplicateOfId, fresh.id)));
+      await tx.update(extractedRecords).set({ jobId, customerId, updatedAt: new Date() }).where(and(eq(extractedRecords.tenantId, tenantId), eq(extractedRecords.duplicateOfId, fresh.id), keys ? eq(extractedRecords.unitKey, keys.unitKey) : isNull(extractedRecords.unitKey)));
       await recordTimeline(tx as unknown as Db, { tenantId, aggregateType: "record", aggregateId: fresh.id, eventType: "record_accepted", actorSubject: actor, payload: { jobId, customerId, propertyId, customerCreated, linkedExisting } });
       return { record: row!, jobId, customerId, propertyId, customerCreated, linkedExisting };
     });
@@ -239,7 +261,12 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
     if (!r) return reply.code(404).send({ error: "not_found" });
     for (const k of ["customerId", "jobId"] as const) if (req.body?.[k] !== undefined && (typeof req.body[k] !== "string" || !uuid.test(req.body[k]!))) return reply.code(400).send({ error: "invalid_" + k });
     try { return await accept(req.params.tenantId, r, req.auth!.clerkUserId, req.body ?? {}); }
-    catch (e) { const err = e as Error & { code?: number; error?: string }; if (!err.code) throw e; return reply.code(err.code).send({ error: err.error ?? "accept_failed", message: err.message }); }
+    catch (e) {
+      const err = e as Error & { code?: unknown; error?: string };
+      // Database errors carry SQLSTATE strings. Only map our own HTTP errors here.
+      if (err.code !== 400 && err.code !== 409) throw e;
+      return reply.code(err.code).send({ error: err.error ?? "accept_failed", message: err.message });
+    }
   });
 
   // Reversible status changes. Accepted records can be reopened; jobs and customers created are kept (with history).
@@ -254,7 +281,7 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
       const r = await load(req.params.tenantId, req.params.id);
       if (!r) return reply.code(404).send({ error: "not_found" });
       if (!t.from.includes(r.status)) return reply.code(409).send({ error: "invalid_state", status: r.status });
-      const [row] = await db.update(extractedRecords).set({ status: t.to, ...(action === "restore" ? { duplicateOfId: null } : {}), ...(action === "reopen" ? { jobId: null } : {}), version: r.version + 1, reviewedAt: action === "reject" ? new Date() : r.reviewedAt, reviewedBy: action === "reject" ? req.auth!.clerkUserId : r.reviewedBy, updatedAt: new Date() }).where(and(eq(extractedRecords.id, r.id), eq(extractedRecords.version, r.version))).returning();
+      const [row] = await db.update(extractedRecords).set({ status: t.to, ...(t.to === "pending_review" ? { duplicateOfId: null, jobId: null, propertyId: null } : {}), version: r.version + 1, reviewedAt: action === "reject" ? new Date() : r.reviewedAt, reviewedBy: action === "reject" ? req.auth!.clerkUserId : r.reviewedBy, updatedAt: new Date() }).where(and(eq(extractedRecords.id, r.id), eq(extractedRecords.version, r.version))).returning();
       if (!row) return reply.code(409).send({ error: "version_conflict" });
       await audit(r.tenantId, r.id, t.event, req.auth!.clerkUserId, { from: r.status, reason: typeof req.body?.reason === "string" ? req.body.reason.slice(0, 300) : null, previousJobId: action === "reopen" ? r.jobId : undefined });
       return { record: row };
@@ -283,8 +310,13 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
     const unit = normalizeUnit(typeof req.body?.unit === "string" ? req.body.unit : "");
     if (!unit) return reply.code(400).send({ error: "unit_required" });
     const corrections: Record<string, unknown> = { ...r.corrections, unit, ...(typeof req.body?.scope === "string" && req.body.scope.trim() ? { scope: req.body.scope.trim().slice(0, 600) } : {}) };
-    const building = r.buildingKey;
-    const [row] = await db.insert(extractedRecords).values({ ...r, id: randomUUID(), sourceFingerprint: `${r.sourceFingerprint}:split:${randomUUID()}`, contentFingerprint: `${r.contentFingerprint}:split:${unit}`, corrections, unitKey: building ? `${building}|${unit}` : null, status: "pending_review", jobId: null, duplicateOfId: null, revisionOfId: null, revision: 1, reviewedAt: null, reviewedBy: null, version: 1, createdAt: new Date(), updatedAt: new Date() }).returning();
+    const keys = keysFor(effective({ ...r, corrections }));
+    const [row] = await db.insert(extractedRecords).values({
+      ...r, id: randomUUID(), sourceFingerprint: `${r.sourceFingerprint}:split:${randomUUID()}`, contentFingerprint: `${r.contentFingerprint}:split:${unit}`,
+      corrections, buildingKey: keys?.building ?? null, unitKey: keys?.unitKey ?? null, propertyId: null,
+      status: "pending_review", jobId: null, duplicateOfId: null, revisionOfId: null, revision: 1,
+      reviewedAt: null, reviewedBy: null, version: 1, createdAt: new Date(), updatedAt: new Date(),
+    }).returning();
     await audit(r.tenantId, r.id, "record_split", req.auth!.clerkUserId, { newRecordId: row!.id, unit });
     return { record: row };
   });
@@ -295,10 +327,18 @@ export async function registerRecords(app: FastifyInstance, db: Db) {
     const r = await load(req.params.tenantId, req.params.id);
     if (!r) return reply.code(404).send({ error: "not_found" });
     if (!req.body?.jobId || !uuid.test(req.body.jobId)) return reply.code(400).send({ error: "invalid_jobId" });
-    const [j] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.tenantId, r.tenantId), eq(jobs.id, req.body.jobId)));
+    const [j] = await db.select({ id: jobs.id, customerId: jobs.customerId, propertyId: jobs.propertyId, unitKey: properties.unitKey })
+      .from(jobs).leftJoin(properties, and(eq(properties.tenantId, r.tenantId), eq(properties.id, jobs.propertyId)))
+      .where(and(eq(jobs.tenantId, r.tenantId), eq(jobs.id, req.body.jobId)));
     if (!j) return reply.code(404).send({ error: "job_not_found" });
     if (!["accepted", "duplicate"].includes(r.status)) return reply.code(409).send({ error: "invalid_state" });
-    const [row] = await db.update(extractedRecords).set({ jobId: j.id, version: r.version + 1, updatedAt: new Date() }).where(eq(extractedRecords.id, r.id)).returning();
+    const keys = keysFor(effective(r));
+    if ((r.customerId && r.customerId !== j.customerId) || (keys && keys.unitKey !== j.unitKey)) {
+      return reply.code(409).send({ error: "job_mismatch", message: "Return this record to review to change its customer or property." });
+    }
+    const [row] = await db.update(extractedRecords).set({ jobId: j.id, customerId: j.customerId, propertyId: j.propertyId, version: r.version + 1, updatedAt: new Date() })
+      .where(and(eq(extractedRecords.id, r.id), eq(extractedRecords.version, r.version))).returning();
+    if (!row) return reply.code(409).send({ error: "version_conflict" });
     for (const [jobId, eventType] of [[r.jobId, "correspondence_moved_out"], [j.id, "correspondence_linked"]] as const) if (jobId) await recordTimeline(db, { tenantId: r.tenantId, aggregateType: "job", aggregateId: jobId, eventType, actorSubject: req.auth!.clerkUserId, payload: { recordId: r.id, fromJobId: r.jobId, toJobId: j.id } });
     await audit(r.tenantId, r.id, "record_moved", req.auth!.clerkUserId, { fromJobId: r.jobId, toJobId: j.id });
     return { record: row };

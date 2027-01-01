@@ -67,7 +67,11 @@ try {
   const args = [join(root, "apps/launcher/bin/sinkur.mjs"), "start"];
   if (process.env.SINKUR_NO_BROWSER !== "1") args.push("--open");
   const launcher = spawn(process.execPath, args, { cwd: root, env, stdio: "inherit", windowsHide: true });
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => launcher.kill(sig));
+  // Windows already sends Ctrl+C to the child sharing this console. Forwarding
+  // it with kill() would terminate the launcher before it can stop PostgreSQL.
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => {
+    if (process.platform !== "win32") launcher.kill(sig);
+  });
   launcher.on("exit", (code) => { process.exitCode = code ?? 1; });
 } catch (error) {
   console.error("Sinkur setup error:", error instanceof Error ? error.message : error);

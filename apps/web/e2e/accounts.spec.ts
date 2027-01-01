@@ -8,6 +8,7 @@ test.skip(!base, "needs a web server in local-accounts mode (ACCOUNTS_BASE_URL)"
 test("first owner, sign-in, roles, forced password change and sign-out", async ({ page, browser }) => {
   await page.goto(`${base}/jobs`);
   await expect(page).toHaveURL(/\/login\?next=%2Fjobs/);
+  expect(new URL(page.url()).origin).toBe(new URL(base!).origin);
   await expect(page.getByRole("heading", { name: "Create the owner account" })).toBeVisible();
   await page.getByLabel("Your name").fill("Fictional Owner");
   await page.getByLabel("Email").fill("owner@fictional.example");

@@ -1,5 +1,20 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { createWriteStream, type WriteStream } from "node:fs";
+import { createWriteStream, existsSync, type WriteStream } from "node:fs";
+
+// Windows terminates a process immediately on SIGTERM. Ask the launcher to run
+// its shutdown handler instead, with a request specific to this startup.
+export function windowsStopFile(lockFile: string, lock: { pid: number; startedAt: string }) {
+  return `${lockFile}.${lock.pid}.${Date.parse(lock.startedAt)}.stop`;
+}
+
+export function watchWindowsStop(file: string, shutdown: () => void) {
+  const timer = setInterval(() => {
+    if (!existsSync(file)) return;
+    clearInterval(timer);
+    shutdown();
+  }, 500);
+  return timer.unref();
+}
 
 export type ChildSpec = { name: string; command: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; logFile: string };
 

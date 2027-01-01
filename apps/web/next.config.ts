@@ -19,6 +19,9 @@ function loadRepoRootEnv() {
 loadRepoRootEnv();
 
 const nextConfig: NextConfig = {
+  // Keep the browser's host on login redirects. Normalizing 127.0.0.1 to
+  // localhost puts the new session cookie on a different origin.
+  skipMiddlewareUrlNormalize: true,
   transpilePackages: [],
 };
 

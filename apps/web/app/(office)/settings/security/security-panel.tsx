@@ -30,7 +30,7 @@ export function SecurityPanel({ security, backups }: { security: { lanEnabled: b
       {!backups ? <p className="alert alert--error">You do not have access to backups, or they are unavailable.</p> : (
         <section className="panel" aria-label="Backups">
           <div className="section-heading"><h2 className="panel-title">Backups</h2><button className="btn btn-primary" disabled={busy} onClick={() => void run("backup", () => sendOps("backups", "POST", {}), (r) => `Backup saved (${r.rows} records).`)}>Back up now</button></div>
-          <p className="panel-desc">Backups are saved in <code>{backups.directory}</code>. A backup holds all business records and user accounts. Email passwords are not included; after restoring on another computer, reconnect your mailboxes.</p>
+          <p className="panel-desc">Backups are saved in <code>{backups.directory}</code>. Restoring here keeps current accounts, permissions and network settings. A new installation imports the accounts from the backup. Reconnect your mailboxes on the new computer.</p>
           {show("backup")}
           {backups.files.length ? (
             <table className="data-table">
@@ -42,7 +42,7 @@ export function SecurityPanel({ security, backups }: { security: { lanEnabled: b
                   <td className="btn-group">
                     <a className="btn btn-secondary" href={`/api/backups/${encodeURIComponent(f.fileName)}`}>Download</a>
                     <button className="btn btn-secondary" disabled={busy} onClick={() => {
-                      if (!window.confirm(`Restore this backup from ${when(f.createdAt)}?\n\nEverything entered since then is replaced. A backup of the current data is made first, so this can be undone.`)) return;
+                      if (!window.confirm(`Restore this backup from ${when(f.createdAt)}?\n\nSinkur saves a safety backup, then replaces business records and signs everyone out. Current accounts, permissions and network settings stay in place.`)) return;
                       void run("restore", () => sendOps("backups/restore", "POST", { fileName: f.fileName, confirm: f.fileName }), (r) => `Restored ${r.rows} records.${r.mailAccountsToReconnect ? ` Reconnect ${r.mailAccountsToReconnect} mailbox(es) in Email accounts.` : ""} Everyone needs to sign in again.`);
                     }}>Restore</button>
                   </td>

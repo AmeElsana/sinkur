@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { posix, win32 } from "node:path";
 
 /** What the background service runs: this Node binary with the launcher's entry, in the foreground, managed by the OS. */
 export type ServiceSpec = { nodePath: string; entry: string; dataDir: string; logDir: string; user?: string };
@@ -22,13 +22,13 @@ export function launchAgentPlist(s: ServiceSpec) {
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>ProcessType</key><string>Background</string>
-  <key>StandardOutPath</key><string>${xml(join(s.logDir, "service.log"))}</string>
-  <key>StandardErrorPath</key><string>${xml(join(s.logDir, "service.log"))}</string>
+  <key>StandardOutPath</key><string>${xml(posix.join(s.logDir, "service.log"))}</string>
+  <key>StandardErrorPath</key><string>${xml(posix.join(s.logDir, "service.log"))}</string>
 </dict>
 </plist>
 `;
 }
-export const launchAgentPath = (home = homedir()) => join(home, "Library", "LaunchAgents", `${LABEL}.plist`);
+export const launchAgentPath = (home = homedir()) => posix.join(home, "Library", "LaunchAgents", `${LABEL}.plist`);
 
 /** Linux: a systemd user unit. */
 export function systemdUnit(s: ServiceSpec) {
@@ -49,7 +49,7 @@ TimeoutStopSec=30
 WantedBy=default.target
 `;
 }
-export const systemdUnitPath = (home = homedir()) => join(home, ".config", "systemd", "user", "sinkur.service");
+export const systemdUnitPath = (home = homedir()) => posix.join(home, ".config", "systemd", "user", "sinkur.service");
 
 /** Windows: a Task Scheduler task that starts at logon for this user, without a window, and restarts on failure. */
 export function windowsTaskXml(s: ServiceSpec) {
@@ -74,6 +74,11 @@ export function windowsTaskXml(s: ServiceSpec) {
 }
 export const WINDOWS_TASK = "Sinkur";
 
+export function serviceFileBytes(os: NodeJS.Platform, content: string) {
+  // Match the Task Scheduler XML declaration and include a byte-order mark.
+  return os === "win32" ? Buffer.from("\uFEFF" + content, "utf16le") : Buffer.from(content);
+}
+
 /** The file to write and the commands that turn it on and off, per platform. */
 export function servicePlan(os: NodeJS.Platform, s: ServiceSpec, home = homedir(), uid = process.getuid?.() ?? 0) {
   if (os === "darwin") {
@@ -81,7 +86,7 @@ export function servicePlan(os: NodeJS.Platform, s: ServiceSpec, home = homedir(
     return { path, content: launchAgentPlist(s), enable: [["launchctl", "bootstrap", `gui/${uid}`, path]], disable: [["launchctl", "bootout", `gui/${uid}/${LABEL}`]] };
   }
   if (os === "win32") {
-    const path = join(s.dataDir, "sinkur-task.xml");
+    const path = win32.join(s.dataDir, "sinkur-task.xml");
     return { path, content: windowsTaskXml(s), enable: [["schtasks", "/Create", "/TN", WINDOWS_TASK, "/XML", path, "/F"]], disable: [["schtasks", "/Delete", "/TN", WINDOWS_TASK, "/F"]] };
   }
   const path = systemdUnitPath(home);

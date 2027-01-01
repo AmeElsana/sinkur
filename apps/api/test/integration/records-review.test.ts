@@ -144,6 +144,86 @@ describe.runIf(Boolean(tenant && process.env.RUN_INTEGRATION_TESTS && fixtures))
     await (db as unknown as { $client: { end: () => Promise<void> } }).$client.end();
   });
 
+  it("keeps one shared work order independently reviewable and schedulable per unit", async () => {
+    const ref = `91${tag}`;
+    const inbox = `units${tag}@fictional-decorating.example`;
+    const request = (unit: string, scope: string) => eml({
+      id: `units-${tag}-${unit}-${scope}`, from: pm, to: inbox, subject: `Work Order ${ref}`,
+      body: `Work Order #: ${ref}\nAddress: 4200 Maple Street, Apt ${unit}, Annandale, VA 22003\nDescription: Repair ${scope}.`,
+    });
+    await mailbox(inbox, { "1.eml": request("101", "faucet"), "2.eml": request("102", "door") });
+    const pending = async () => (await records()).filter((r) => r.workOrderNumber === ref && r.status === "pending_review");
+    const initial = await pending();
+    expect(initial.map((r) => r.fields.unit.value).sort()).toEqual(["101", "102"]);
+    const first = initial.find((r) => r.fields.unit.value === "101");
+    const second = initial.find((r) => r.fields.unit.value === "102");
+    const split = await api(`/records/${first.id}/split`, { method: "POST", json: { unit: "Apt 103" } });
+    expect(split.status).toBe(200);
+    const accept = async (id: string) => {
+      const result = await api(`/records/${id}/accept`, { method: "POST" });
+      expect(result.status).toBe(200);
+      return result.body;
+    };
+    const a = await accept(first.id);
+    const b = await accept(second.id);
+    const c = await accept(split.body.record.id);
+    expect(new Set([a.customerId, b.customerId, c.customerId]).size).toBe(1);
+    expect(new Set([a.propertyId, b.propertyId, c.propertyId]).size).toBe(3);
+    expect(new Set([a.jobId, b.jobId, c.jobId]).size).toBe(3);
+    expect((await api(`/records/${second.id}/move`, { method: "POST", json: { jobId: a.jobId } })).status).toBe(409);
+
+    // A revision of 101 corrected to 102 must follow the corrected property,
+    // even though it still points to 101's earlier record.
+    await mailbox(inbox, { "3.eml": request("101", "hinges") });
+    const [revision] = await pending();
+    expect(revision.revision).toBe(2);
+    const detail = (await api(`/records/${revision.id}`)).body.record;
+    expect(detail.revisionOfId).toBe(first.id);
+    const correction = await api(`/records/${revision.id}`, {
+      method: "PATCH", json: { version: detail.version, corrections: { propertyLine1: "4200 Maple Street", unit: "Unit 102" } },
+    });
+    expect(correction.body.record.unitKey).toBe(b.record.unitKey);
+    expect((await api(`/records/${revision.id}/merge`, { method: "POST", json: { intoId: first.id } })).status).toBe(409);
+    expect((await api(`/records/${revision.id}/accept`, { method: "POST", json: { jobId: a.jobId } })).status).toBe(409);
+    expect(await accept(revision.id)).toMatchObject({ jobId: b.jobId, propertyId: b.propertyId, linkedExisting: true });
+    for (const { jobId, propertyId } of [a, b, c]) {
+      const { items } = (await api(`/tasks?jobId=${jobId}`)).body;
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ source: "record", jobId, propertyId });
+    }
+
+    // Dispatch and bill 101 while the other two units are still waiting.
+    const post = (path: string, json: object) => api(path, {
+      method: "POST", headers: { "idempotency-key": crypto.randomUUID() }, json,
+    });
+    const scheduled = await post(`/jobs/${a.jobId}/schedule`, {
+      technicianClerkUserId: process.env.DEV_TECHNICIAN_CLERK_USER_ID ?? "tech_pilot_1",
+    });
+    expect(scheduled.status).toBe(200);
+    for (const transition of ["en_route", "on_site", "complete"]) {
+      expect((await post(`/jobs/${a.jobId}/transitions`, { transition })).status).toBe(200);
+    }
+    const draft = await post("/invoices/draft", { jobId: a.jobId });
+    expect(draft.status).toBe(201);
+    expect((await post(`/invoices/${draft.body.id}/issue`, {})).body.status).toBe("issued");
+    expect((await api(`/invoices/${draft.body.id}`)).body.jobId).toBe(a.jobId);
+    for (const job of [b, c]) expect((await api(`/jobs/${job.jobId}`)).body.status).toBe("unscheduled");
+
+    // A historical invoice with only this shared number needs an explicit job.
+    const invoiceRef = "INV-" + tag;
+    const text = `Invoice: ${invoiceRef}\nWork order: ${ref}\nInvoice date: 2025-01-01\nInvoice total: USD 90.00\nBalance due: USD 90.00`;
+    const imported = await post("/email-workspace/import", { files: [{ name: "opening.txt", data: Buffer.from(text).toString("base64") }] });
+    expect(imported.status).toBe(200);
+    const doc = (await api("/email-workspace")).body.documents.find((d: { invoiceRef: string }) => d.invoiceRef === invoiceRef);
+    const opening = { documentId: doc.id, customerId: a.customerId, kind: "invoice", reference: invoiceRef,
+      eventDate: "2025-01-01", status: "opening", totalCents: 9000, balanceDueCents: 9000, currency: "USD", orderRef: ref };
+    const publish = "/email-workspace/history/publish";
+    expect((await post(publish, opening)).body.error).toBe("job_conflict");
+    const linked = await post(publish, { ...opening, jobId: b.jobId });
+    expect(linked.status).toBe(201);
+    expect((await api(`/invoices/${linked.body.id}`)).body.jobId).toBe(b.jobId);
+  });
+
   it("applies a remembered sender rule, keeps bulk accept safe, and blocks unauthorized staff", async () => {
     await mailbox(office, {
       "6.eml": eml({ id: `vendor1-${tag}`, from: `Supply Desk <desk@supplier${tag}.example>`, to: office, subject: "Order shipped", body: "Your order of 12 gallons of primer for 900 Oak Street, Arlington, VA 22201 has shipped.", hoursAgo: 1 }),

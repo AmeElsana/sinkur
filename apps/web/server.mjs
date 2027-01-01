@@ -3,6 +3,7 @@
 // - Sets x-sinkur-client-ip from the socket and discards any value the browser sent, so the API can tell
 //   requests from this computer apart from requests over the network.
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import next from "next";
 
 const lan = process.env.SINKUR_LAN === "1";
@@ -12,7 +13,7 @@ if (lan && process.env.SINKUR_AUTH_MODE !== "local") {
 }
 const host = lan ? (process.env.SINKUR_LAN_HOST ?? "0.0.0.0") : "127.0.0.1";
 const port = Number(process.env.PORT ?? 3000);
-const app = next({ dev: false, dir: new URL(".", import.meta.url).pathname, hostname: host, port });
+const app = next({ dev: false, dir: fileURLToPath(new URL(".", import.meta.url)), hostname: host, port });
 const handle = app.getRequestHandler();
 await app.prepare();
 createServer((req, res) => {

@@ -162,6 +162,13 @@
       "when": 1733414422000,
       "tag": "0022_commercial_license",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1733414423000,
+      "tag": "0023_work_order_property",
+      "breakpoints": true
     }
   ]
 }

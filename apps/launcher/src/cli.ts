@@ -8,9 +8,9 @@ import { runMigrations } from "@sinkur/db/migrate";
 import { databaseSecret, databaseUrl, loadConfig, saveConfig, type Config } from "./config.js";
 import { appRoot, layout, type Layout } from "./paths.js";
 import { ensureTenant, startPostgres } from "./postgres.js";
-import { servicePlan } from "./service.js";
+import { serviceFileBytes, servicePlan } from "./service.js";
 import { PASS, SETTINGS, parseBuildEnv } from "./env.js";
-import { Supervised, waitForHttp } from "./supervisor.js";
+import { Supervised, waitForHttp, watchWindowsStop, windowsStopFile } from "./supervisor.js";
 import { installUpdate, pruneVersions, rollback, verifyRelease } from "./update.js";
 
 const VERSION = (JSON.parse(readFileSync(join(appRoot(), "apps", "launcher", "package.json"), "utf8")) as { version: string }).version;
@@ -106,10 +106,12 @@ async function start(l: Layout, opts: { open: boolean }) {
   const web = new Supervised({ name: "web", command: process.execPath, args: [join(root, "apps", "web", "server.mjs")], cwd: join(root, "apps", "web"), env: { ...env, PORT: String(c.ports.web), API_URL: `http://127.0.0.1:${c.ports.api}`, DEV_TENANT_ID: c.tenantId, SINKUR_LAN: lan ? "1" : "0" }, logFile: join(l.logsDir, "web.log") }, events);
   let shuttingDown = false;
   let backupTimer: NodeJS.Timeout | null = null;
+  let stopTimer: NodeJS.Timeout | null = null;
   const shutdown = async (code = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
     if (backupTimer) clearInterval(backupTimer);
+    if (stopTimer) clearInterval(stopTimer);
     say("Stopping Sinkur…");
     await web.stop();
     await api.stop();
@@ -132,7 +134,9 @@ async function start(l: Layout, opts: { open: boolean }) {
     await shutdown(1);
     return;
   }
-  await writeFile(l.lockFile, JSON.stringify({ pid: process.pid, url: webUrl, version: VERSION, startedAt: new Date().toISOString() } satisfies Lock), { mode: 0o600 });
+  const lock: Lock = { pid: process.pid, url: webUrl, version: VERSION, startedAt: new Date().toISOString() };
+  await writeFile(l.lockFile, JSON.stringify(lock), { mode: 0o600 });
+  if (platform() === "win32") stopTimer = watchWindowsStop(windowsStopFile(l.lockFile, lock), () => void shutdown(0));
   say(`Sinkur ${VERSION} is running at ${webUrl} (${applied} migrations${lan ? ", network access on" : ""}). Press Ctrl+C to stop.`);
   if (opts.open) openBrowser(webUrl);
   const tenantId = c.tenantId;
@@ -166,11 +170,17 @@ async function startInBackground(l: Layout, entry: string, timeoutMs = 180_000) 
 async function stop(l: Layout, timeoutMs = 60_000) {
   const lock = await readLock(l);
   if (!lock) return false;
-  process.kill(lock.pid, "SIGTERM");
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until && alive(lock.pid)) await new Promise((r) => setTimeout(r, 300));
-  if (alive(lock.pid)) throw new Error(`Sinkur (process ${lock.pid}) did not stop within ${timeoutMs / 1000} s.`);
-  return true;
+  const request = platform() === "win32" ? windowsStopFile(l.lockFile, lock) : null;
+  if (request) await writeFile(request, "", { flag: "wx", mode: 0o600 });
+  else process.kill(lock.pid, "SIGTERM");
+  try {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until && alive(lock.pid)) await new Promise((r) => setTimeout(r, 300));
+    if (alive(lock.pid)) throw new Error(`Sinkur (process ${lock.pid}) did not stop within ${timeoutMs / 1000} s.`);
+    return true;
+  } finally {
+    if (request) await rm(request, { force: true });
+  }
 }
 
 /** Runs fn with the database available: the running copy's, or a temporary one when Sinkur is stopped. */
@@ -258,7 +268,7 @@ async function main(argv: string[]) {
       if (action === "show") return say(`${plan.path}\n\n${plan.content}`);
       if (action === "install") {
         await mkdir(dirname(plan.path), { recursive: true });
-        await writeFile(plan.path, plan.content);
+        await writeFile(plan.path, serviceFileBytes(platform(), plan.content));
         for (const c of plan.enable) {
           const r = spawnSync(c[0]!, c.slice(1), { stdio: "inherit" });
           if (r.status !== 0) throw new Error(`"${c.join(" ")}" failed. The service file is at ${plan.path}; you can enable it by hand.`);

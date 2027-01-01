@@ -14,9 +14,14 @@ type Source = {sourceName:string; subject:string; sender:string; text:string; fi
 export function extract(source: Source) {
   const text = source.text.slice(0,40000);
   const input = source.subject + "\n" + text;
-  const ref = /\b(?:work\s*order|w\.?o\.?|project|job)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,39})\b/i.exec(input)
+  // A filename such as "historic-job-2026.txt" is only a fallback when
+  // the document itself has no labeled reference.
+  const ref = /^\s*(?:work\s*order|w\.?o\.?|project|job)\s*(?:(?:number|no\.?|id)\s*)?[:#]\s*([A-Z0-9][A-Z0-9-]{1,39})\b/im.exec(text)
+    ?? /\b(?:work\s*order|w\.?o\.?|project|job)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,39})\b/i.exec(input)
     ?? /\b(WO[- ]\d{2,})\b/i.exec(input);
-  const invoiceRef = /\b(?:invoice|inv\.?)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,79})\b/i.exec(input)?.[1] ?? /\b(INV[- ]\d{2,})\b/i.exec(input)?.[1] ?? null;
+  const invoiceRef = /^\s*(?:invoice|inv\.?)\s*(?:(?:number|no\.?|id)\s*)?[:#]\s*([A-Z0-9][A-Z0-9-]{1,79})\b/im.exec(text)?.[1]
+    ?? /\b(?:invoice|inv\.?)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,79})\b/i.exec(input)?.[1]
+    ?? /\b(INV[- ]\d{2,})\b/i.exec(input)?.[1] ?? null;
   const kind = /\breceipt\b/i.test(source.subject)||/^\s*receipt\s*$/im.test(text) ? "receipt" : invoiceRef || /\binvoice\b/i.test(source.subject) || /^\s*invoice\s*$/im.test(text) ? "invoice"
     : /\breceipt\b|\bamount paid\b|\btotal paid\b/i.test(input) ? "receipt"
     : /\b(?:progress update|status update)\b/i.test(input) ? "update"

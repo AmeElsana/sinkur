@@ -1,13 +1,13 @@
 import { homedir, platform } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Same rules as the API's data-dir.ts, so the launcher and the API agree on where data lives. */
 export function appDataDir(env: NodeJS.ProcessEnv = process.env, os: NodeJS.Platform = platform(), home = homedir()) {
   if (env.SINKUR_DATA_DIR) return env.SINKUR_DATA_DIR;
-  if (os === "win32") return join(env.APPDATA ?? join(home, "AppData", "Roaming"), "Sinkur");
-  if (os === "darwin") return join(home, "Library", "Application Support", "Sinkur");
-  return join(env.XDG_DATA_HOME ?? join(home, ".local", "share"), "sinkur");
+  if (os === "win32") return win32.join(env.APPDATA ?? win32.join(home, "AppData", "Roaming"), "Sinkur");
+  if (os === "darwin") return posix.join(home, "Library", "Application Support", "Sinkur");
+  return posix.join(env.XDG_DATA_HOME ?? posix.join(home, ".local", "share"), "sinkur");
 }
 
 export type Layout = {

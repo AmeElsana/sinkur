@@ -3,6 +3,7 @@
 !.dev/docs/reviews/.gitkeep
 
 node_modules/
+.pnpm-store/
 test-results/
 playwright-report/
 blob-report/

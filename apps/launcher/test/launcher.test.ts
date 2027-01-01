@@ -1,11 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nextDelay } from "../src/supervisor.js";
-import { launchAgentPlist, servicePlan, systemdUnit, windowsTaskXml } from "../src/service.js";
+import { nextDelay, watchWindowsStop, windowsStopFile } from "../src/supervisor.js";
+import { launchAgentPlist, serviceFileBytes, servicePlan, systemdUnit, windowsTaskXml } from "../src/service.js";
 import { appDataDir } from "../src/paths.js";
 import { canonical, describeRelease, installUpdate, pruneVersions, readPointer, rollback, verifyRelease, writePointer } from "../src/update.js";
 import { DEFAULT_CONFIG, loadConfig, saveConfig } from "../src/config.js";
@@ -28,7 +28,28 @@ async function makeRelease(dir: string, version: string, priv?: ReturnType<typeo
   return r;
 }
 
-describe("supervisor backoff", () => {
+describe("supervisor", () => {
+  it("honors only the current Windows stop request and shuts down once", async () => {
+    const dir = await tmp();
+    const lock = join(dir, "sinkur.lock");
+    const request = windowsStopFile(lock, { pid: 42, startedAt: "2026-01-02T00:00:00Z" });
+    const stale = windowsStopFile(lock, { pid: 42, startedAt: "2026-01-01T00:00:00Z" });
+    const shutdown = vi.fn();
+    vi.useFakeTimers();
+    try {
+      await writeFile(stale, "");
+      watchWindowsStop(request, shutdown);
+      vi.advanceTimersByTime(1000);
+      expect(shutdown).not.toHaveBeenCalled();
+      await writeFile(request, "");
+      vi.advanceTimersByTime(2000);
+      expect(shutdown).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("doubles up to 30 s and resets after a minute of uptime", () => {
     expect(nextDelay(0, 100)).toBe(1_000);
     expect(nextDelay(1_000, 100)).toBe(2_000);
@@ -40,7 +61,8 @@ describe("supervisor backoff", () => {
 
 describe("data folder and config", () => {
   it("follows each platform's convention and honors SINKUR_DATA_DIR", () => {
-    expect(appDataDir({ APPDATA: "C:\\Users\\a\\AppData\\Roaming" }, "win32", "C:\\Users\\a")).toMatch(/Roaming[\\/]Sinkur$/);
+    expect(appDataDir({ APPDATA: "D:\\Roaming" }, "win32", "C:\\Users\\a")).toBe("D:\\Roaming\\Sinkur");
+    expect(appDataDir({}, "win32", "C:\\Users\\a")).toBe("C:\\Users\\a\\AppData\\Roaming\\Sinkur");
     expect(appDataDir({}, "darwin", "/Users/a")).toBe("/Users/a/Library/Application Support/Sinkur");
     expect(appDataDir({}, "linux", "/home/a")).toBe("/home/a/.local/share/sinkur");
     expect(appDataDir({ SINKUR_DATA_DIR: "/x" }, "linux", "/home/a")).toBe("/x");
@@ -68,12 +90,15 @@ describe("background start files", () => {
     expect(p).toContain("<key>RunAtLoad</key><true/>");
     expect(p).toContain("/Users/a &amp; b/Sinkur");
     expect(p).not.toContain("a & b");
+    expect(p).toContain("/Users/a &amp; b/Sinkur/logs/service.log");
+    expect(servicePlan("darwin", spec, "/Users/a", 501).enable[0]).toEqual(["launchctl", "bootstrap", "gui/501", "/Users/a/Library/LaunchAgents/app.sinkur.local.plist"]);
   });
   it("systemd user unit quotes paths", () => {
     const u = systemdUnit({ ...spec, dataDir: '/home/a "x"' });
     expect(u).toContain('ExecStart="/opt/sinkur/node" "/opt/sinkur/sinkur.mjs" start');
     expect(u).toContain('Environment=SINKUR_DATA_DIR="/home/a \\"x\\""');
     expect(u).toContain("Restart=on-failure");
+    expect(servicePlan("linux", spec, "/home/a").path).toBe("/home/a/.config/systemd/user/sinkur.service");
   });
   it("Windows task starts at logon, hidden, least privilege, restarting on failure", () => {
     const x = windowsTaskXml({ ...spec, nodePath: "C:\\Sinkur\\node.exe", entry: "C:\\Sinkur\\sinkur.mjs" });
@@ -81,8 +106,9 @@ describe("background start files", () => {
     expect(x).toContain("<RunLevel>LeastPrivilege</RunLevel>");
     expect(x).toContain("<Hidden>true</Hidden>");
     expect(x).toContain("<RestartOnFailure>");
-    expect(servicePlan("win32", spec).enable[0]).toEqual(expect.arrayContaining(["schtasks", "/Create"]));
-    expect(servicePlan("darwin", spec, "/Users/a", 501).enable[0]).toEqual(["launchctl", "bootstrap", "gui/501", "/Users/a/Library/LaunchAgents/app.sinkur.local.plist"]);
+    const plan = servicePlan("win32", { ...spec, dataDir: "C:\\Sinkur" });
+    expect(plan.enable[0]).toEqual(expect.arrayContaining(["schtasks", "/Create", "C:\\Sinkur\\sinkur-task.xml"]));
+    expect(serviceFileBytes("win32", x).toString("utf16le")).toBe("\uFEFF" + x);
   });
 });
 

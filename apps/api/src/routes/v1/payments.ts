@@ -273,6 +273,9 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
       if (!settlement || settlement.status !== "succeeded") {
         return reply.status(404).send({ error: "settlement_not_found" });
       }
+      if (settlement.invoiceId !== invoiceId) {
+        return reply.status(409).send({ error: "settlement_invoice_mismatch" });
+      }
 
       const [existing] = await db
         .select()
