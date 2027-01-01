@@ -63,9 +63,9 @@ it.runIf(process.env.RUN_BOOKING_TESTS==="1")("reserves atomically, maintains ac
     registerInvitations(app,db);registerBooking(app,db);await registerOperations(app,db);
     const call=(url:string,payload?:object,actor="office")=>app.inject({url,method:payload?"POST":"GET",payload,headers:{"x-clerk-user-id":actor}});
     if(process.env.RUN_BOOKING_BROWSER==="1") {
-      await app.listen({host:"127.0.0.1",port:4311});
+      await app.listen({host:"127.0.0.1",port: Number(process.env.PREVIEW_API_PORT ?? 4311)});
       const result=await promisify(execFile)(process.execPath,["node_modules/@playwright/test/cli.js","test","booking.spec.ts"],{
-        cwd:"../web",env:{...process.env,BOOKING_JOB:job,PLAYWRIGHT_BASE_URL:"http://127.0.0.1:4632"},
+        cwd:"../web",env:{...process.env,BOOKING_JOB:job,PLAYWRIGHT_BASE_URL:process.env.PREVIEW_WEB_URL ?? "http://127.0.0.1:4632"},
       }).catch(e=>{throw new Error(e.stdout+e.stderr)});
       console.log(result.stdout);
     }

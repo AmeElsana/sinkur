@@ -92,10 +92,10 @@ it.runIf(process.env.RUN_VISIT_TESTS === "1")("isolates and audits invitation ac
       expect((await open(second.secret)).statusCode).toBe(404);
       vi.stubEnv("SINKUR_VISIT_PREVIEW", "1");
       if (process.env.RUN_VISIT_BROWSER === "1") {
-        await app.listen({ host: "127.0.0.1", port: 4311 });
+        await app.listen({ host: "127.0.0.1", port: Number(process.env.PREVIEW_API_PORT ?? 4311) });
         const result = await promisify(execFile)(process.execPath,
           ["node_modules/@playwright/test/cli.js", "test", "visit-invitations.spec.ts"], {
-            cwd: "../web", env: { ...process.env, PLAYWRIGHT_BASE_URL: "http://127.0.0.1:4632" },
+            cwd: "../web", env: { ...process.env, PLAYWRIGHT_BASE_URL: process.env.PREVIEW_WEB_URL ?? "http://127.0.0.1:4632" },
           }).catch(error => { throw new Error(error.stdout + error.stderr); });
         console.log(result.stdout);
       }

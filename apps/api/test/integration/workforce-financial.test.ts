@@ -17,11 +17,15 @@ async function api(path: string, init: { method?: string; json?: unknown; as?: s
   const res = await fetch(`${base}/v1/tenants/${tenantId}${path}`, { method, headers: { "content-type": "application/json", "x-clerk-user-id": init.as ?? admin, "idempotency-key": randomUUID() }, body: init.json !== undefined ? JSON.stringify(init.json) : method === "GET" ? undefined : "{}" });
   return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
 }
+// Concurrent billing fixtures must reserve distinct slots for the same technician.
+let nextSlot = Date.UTC(2040, 0, 1);
 async function completedJob(customerId: string) {
+  const scheduledAt = new Date(nextSlot).toISOString();
+  nextSlot += 3600000;
   const j = await api("/jobs", { method: "POST", json: { customerId, type: "service_call" } });
   expect(j.status).toBe(201);
   const id = j.body.id as string;
-  expect((await api(`/jobs/${id}/schedule`, { method: "POST", json: { technicianClerkUserId: tech } })).status).toBe(200);
+  expect((await api(`/jobs/${id}/schedule`, { method: "POST", json: { technicianClerkUserId: tech, scheduledAt } })).status).toBe(200);
   for (const transition of ["en_route", "on_site", "complete"]) expect((await api(`/jobs/${id}/transitions`, { method: "POST", json: { transition } })).status).toBe(200);
   return id;
 }

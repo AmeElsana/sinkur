@@ -34,11 +34,11 @@ export async function registerTenantAuth(app: FastifyInstance, db: Db) {
     if (sessionToken) {
       const session = await resolveSession(db, sessionToken, tenantId);
       if (!session && process.env.SINKUR_VISIT_PREVIEW === "1" && local &&
-          (route?.startsWith("/v1/tenants/:tenantId/visit-invitations") || route?.startsWith("/v1/tenants/:tenantId/booking-requests")) &&
+          (route?.includes("/estimates/:estimateId/digital") || route?.startsWith("/v1/tenants/:tenantId/visit-invitations") || route?.startsWith("/v1/tenants/:tenantId/booking-requests")) &&
           sessionToken.startsWith("ss_") && sessionToken.length <= 100) {
         // Attribute a wrong-business attempt only to the authenticated session's owner.
         const booking = route.includes("/booking-requests");
-        const table = booking ? sql`booking_audit` : sql`visit_invitation_audit`;
+        const table = route.includes("/digital") ? sql`digital_events` : booking ? sql`booking_audit` : sql`visit_invitation_audit`;
         const action = booking ? route.split("/").at(-1)! : request.method === "GET" ? "list" : route.endsWith("/revoke") ? "revoke" : "issue";
         await db.execute(sql`
           insert into ${table}(tenant_id,actor,action,denied)

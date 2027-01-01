@@ -69,7 +69,8 @@ describe.runIf(run)("today workspace", () => {
     expect(today.followups.some((f) => f.id === job.id)).toBe(true);
 
     const visitAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
-    const techId = process.env.DEV_TECHNICIAN_CLERK_USER_ID ?? "tech_pilot_1";
+    // Each run leaves a scheduled visit, so use an independent fixture calendar.
+    const techId = `today-tech-${tag}`;
     const schedRes = await fetch(`${base}/v1/tenants/${tenantId}/jobs/${job.id}/schedule`, {
       method: "POST",
       headers: { ...dispatcherHeaders, "idempotency-key": `today-sched-${job.id}` },

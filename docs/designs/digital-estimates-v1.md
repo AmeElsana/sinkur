@@ -1,6 +1,6 @@
 # Digital estimate acceptance
 
-Status: Awaiting human approval
+Status: Approved
 
 [Review findings and resolutions](reviews/digital-estimates-v1.md)
 

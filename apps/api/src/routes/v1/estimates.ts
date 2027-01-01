@@ -6,6 +6,8 @@ import { requireDispatcher } from "../../plugins/tenant-auth.js";
 import { recordTimeline } from "../../lib/timeline.js";
 import { withIdempotency } from "../../lib/idempotency.js";
 
+import { registerDigital } from "./digital-estimates.js";
+
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 function estimateMutation(db: Db, request: FastifyRequest, reply: FastifyReply,
@@ -24,6 +26,7 @@ interface CreateEstimateBody {
 }
 
 export async function registerEstimateRoutes(app: FastifyInstance, db: Db) {
+  registerDigital(app,db);
   app.post<{ Params: { tenantId: string }; Body: CreateEstimateBody }>(
     "/v1/tenants/:tenantId/estimates",
     async (request, reply) => {
@@ -101,6 +104,8 @@ export async function registerEstimateRoutes(app: FastifyInstance, db: Db) {
             .where(and(eq(estimates.tenantId, tenantId), eq(estimates.id, estimateId)))
             .limit(1).for("update");
           if (!estimate) return { status: 404, body: { error: "not_found" } as object };
+          const [digital] = await tx.execute(sql`select 1 from digital_terms where tenant_id=${tenantId} and estimate_id=${estimateId} limit 1`);
+          if (digital) return {status:409, body:{error:"digital_estimate"} as object};
           if (estimate.status !== "draft") {
             return { status: 409, body: { error: "invalid_state" } as object };
           }
@@ -139,6 +144,8 @@ export async function registerEstimateRoutes(app: FastifyInstance, db: Db) {
             .where(and(eq(estimates.tenantId, tenantId), eq(estimates.id, estimateId)))
             .limit(1).for("update");
           if (!estimate) return { status: 404, body: { error: "not_found" } as object };
+          const [digital] = await tx.execute(sql`select 1 from digital_terms where tenant_id=${tenantId} and estimate_id=${estimateId} limit 1`);
+          if (digital) return {status:409, body:{error:"digital_estimate"} as object};
           if (estimate.status === "approved" && estimate.linkedJobId) {
             return { status: 200, body: { estimateId, status: estimate.status, jobId: estimate.linkedJobId } };
           }

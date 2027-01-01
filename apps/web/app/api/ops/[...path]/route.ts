@@ -4,7 +4,7 @@ type Context = { params: Promise<{ path: string[] }> };
 const ID = "[0-9a-f-]{36}";
 // Only these tenant API calls can be made from the browser.
 const ALLOWED: Record<string, RegExp[]> = {
-  POST: [/^tasks$/, new RegExp(`^jobs/${ID}/appointments$`), /^saved-views$/, /^templates$/, /^directory$/, /^agreements$/, /^agreements\/generate$/, /^users$/, /^backups$/, /^backups\/restore$/, /^license\/activate$/, /^license\/refresh$/, /^license\/connect\/start$/],
+  POST: [new RegExp(`^estimates/${ID}/digital/(save|discard|issue|rotate|withdraw|revoke)$`), /^tasks$/, new RegExp(`^jobs/${ID}/appointments$`), /^saved-views$/, /^templates$/, /^directory$/, /^agreements$/, /^agreements\/generate$/, /^users$/, /^backups$/, /^backups\/restore$/, /^license\/activate$/, /^license\/refresh$/, /^license\/connect\/start$/],
   PATCH: [new RegExp(`^tasks/${ID}$`), new RegExp(`^appointments/${ID}$`), new RegExp(`^templates/${ID}$`), new RegExp(`^directory/${ID}$`), new RegExp(`^agreements/${ID}$`), new RegExp(`^users/${ID}$`)],
   PUT: [/^preferences\/today$/, /^invoice-numbering$/, /^proposal-policy$/, new RegExp(`^invoices/${ID}/number$`), /^security$/],
   DELETE: [new RegExp(`^tasks/${ID}$`), new RegExp(`^saved-views/${ID}$`), /^license$/],

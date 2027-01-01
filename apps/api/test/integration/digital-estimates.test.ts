@@ -65,6 +65,68 @@ it.runIf(process.env.RUN_ESTIMATE_TESTS==="1")("locks concurrent approvals and p
     expect((await call(legacy+"/send",{},"office",key)).statusCode).toBe(409);
     expect((await call(api,{customerId:customer!.id,propertyId:randomUUID()})).statusCode).toBe(400);
     expect(await q`select id from jobs`).toHaveLength(1);
+
+    const path=await draft(),digital=path+"/digital";
+    const offer={version:0,revision:0,deadline:new Date(Date.now()+3600000).toISOString(),
+      assets:"Fence",terms:"Fixed price",exclusions:"Gate",lines:[
+      {description:"Paint",category:"labor",optional:false,cents:10000},
+      {description:"Trim",category:"labor",optional:true,cents:5000}]};
+    expect((await call(digital+"/save",offer,"tech")).statusCode).toBe(403);
+    expect((await call(digital+"/save",offer)).statusCode).toBe(200);
+    expect((await call(path+"/send",{})).statusCode).toBe(409);
+    const issue={version:1,revision:1,verified:true};
+    const credentials=(await call(digital+"/issue",issue)).json();
+    expect(credentials.pin).toBeTruthy();
+    expect((await call(path+"/approve",{})).statusCode).toBe(409);
+    const quote={...credentials,version:1};
+    expect((await call("/quote/review",quote)).statusCode).toBe(200);
+    expect((await call("/quote/question",{...quote,question:"When?"})).statusCode).toBe(200);
+    const decision={...quote,selected:[1],signer:"Demo",decision:"approved",consent:true,totalCents:15000};
+    expect((await call("/quote/decide",{...decision,totalCents:10})).statusCode).toBe(404);
+    const results=await Promise.all([1,2].map(()=>call("/quote/decide",decision)));
+    expect(results.map(r=>r.statusCode)).toEqual([200,200]);
+    expect(await q`select id from jobs`).toHaveLength(2);
+    expect((await call(digital)).body).not.toContain(credentials.secret);
+
+    const second=(await draft())+"/digital";
+    await call(second+"/save",offer);
+    const issueSecond=async(action="issue")=>(await call(second+"/"+action,issue)).json();
+    const first=await issueSecond();
+    for(let i=0;i<5;i++) await call("/quote/review",{...first,pin:"000000"});
+    expect((await call("/quote/review",first)).statusCode).toBe(404);
+    const rotated=await issueSecond("rotate");
+    await issueSecond("revoke");
+    expect((await call("/quote/review",rotated)).statusCode).toBe(404);
+    const active=await issueSecond("rotate");
+    expect((await call(second+"/save",{...offer,version:1})).statusCode).toBe(200);
+    expect((await call("/quote/review",active)).statusCode).toBe(200);
+    const replacement=(await call(second+"/issue",{...issue,version:2})).json();
+    expect((await call("/quote/review",active)).statusCode).toBe(404);
+    const decline={...decision,...replacement,version:2,decision:"declined",consent:false};
+    expect((await call("/quote/decide",decline)).statusCode).toBe(200);
+    expect(await q`select id from jobs`).toHaveLength(2);
+    const third=(await draft())+"/digital";
+    await call(third+"/save",offer);
+    const expired=(await call(third+"/issue",issue)).json();
+    await q`update digital_terms set deadline=now()-interval '1 day' where state='sent'`;
+    expect((await call("/quote/review",expired)).statusCode).toBe(404);
+    expect((await call(third)).json().versions[0].state).toBe("expired");
+    const race=(await draft())+"/digital";
+    await call(race+"/save",offer);
+    const current=(await call(race+"/issue",issue)).json();
+    await call(race+"/save",{...offer,version:1});
+    const raceResults=await Promise.all([call(race+"/issue",{...issue,version:2}),call("/quote/decide",{...decision,...current})]);
+    expect(raceResults.filter(r=>r.statusCode===200)).toHaveLength(1);
+    if(process.env.RUN_ESTIMATE_BROWSER==="1"){
+      const fixture=(await draft()).split("/").pop();
+      await app.listen({host:"127.0.0.1",port: Number(process.env.PREVIEW_API_PORT ?? 4311)});
+      const result=await promisify(execFile)(process.execPath,
+        ["node_modules/@playwright/test/cli.js","test","digital-estimates.spec.ts"],{
+          cwd:"../web",env:{...process.env,DIGITAL_FIXTURE:fixture,DIGITAL_SESSION:tokens.get("office"),
+          PLAYWRIGHT_BASE_URL:process.env.PREVIEW_WEB_URL ?? "http://127.0.0.1:4632"},
+        }).catch(error=>{throw new Error(error.stdout+error.stderr)});
+      console.log(result.stdout);
+    }
   } finally {
     await app.close();
     if (created) await q.unsafe("drop schema "+schema+" cascade");
