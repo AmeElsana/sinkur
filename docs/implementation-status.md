@@ -8,7 +8,7 @@ Tracks what is implemented, verified and outstanding against [the development ro
 - **Blocked**: depends on something outside the repository (credentials, accounts, signing keys, hardware).
 - **Not started**.
 
-Development branch `stabilization/sinkur-implementation` includes the Windows fixes and recovery tests in `e728dd6`. See [testing-results.md](testing-results.md) for evidence and [development-handoff.md](development-handoff.md) to resume.
+Development branch `stabilization/sinkur-implementation` includes the 0.8.0 Project inbox workflow, unit-level matching, Windows fixes and recovery tests through `2e6c50d`. See [testing-results.md](testing-results.md) for evidence and [development-handoff.md](development-handoff.md) to resume.
 
 ## Recovery
 

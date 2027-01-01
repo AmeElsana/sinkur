@@ -4,11 +4,10 @@ Read this first when resuming work with no prior context.
 
 ## Where things stand
 
-- **Development baseline** is `stabilization/sinkur-implementation` at code checkpoint `e728dd6`, based on `feature/sinkur-implementation` at `cba96ee`. Use synthetic data until the two external recovery proofs are complete.
+- **Development baseline** is `stabilization/sinkur-implementation` at code checkpoint `2e6c50d`, including `feature/sinkur-implementation` through `f90903f`. Use synthetic data until the two external recovery proofs are complete.
 - **Latest verified checkpoint:** see the newest entry in [testing-results.md](testing-results.md).
 - **Status by feature:** [implementation-status.md](implementation-status.md).
 - **Plan:** [designs/sinkur-development-roadmap.md](designs/sinkur-development-roadmap.md).
-- **GitHub** supplied the implementation branch through `cba96ee`. The Windows stabilization checkpoint was tested locally.
 
 ## Environment
 

@@ -2,6 +2,20 @@
 
 Each entry names the exact revision tested, the commands run and the outcome. Results are only claimed for what was actually run. Newest entries first.
 
+## Combined 0.8.0 verification · 2027-01-01 UTC
+
+Merged `f90903f` into the stabilization branch and retained both earlier test reports below. The production API and web builds passed at `7ddf3c5`. The only subsequent code change, `2e6c50d`, updated the launcher HTTP probe and its regression test. The complete suite ran on that revision in an isolated checkout using the Windows commands below.
+
+| Check | Result |
+| --- | --- |
+| Workspace type check | Passed |
+| Domain, API unit and launcher | 37, 44 and 15 passed |
+| API integration | 64 passed across 28 files |
+| Browser smoke | 25 passed, including Project inbox confirmation through job creation, customer display and reopening the linked job |
+| First-run local accounts | 1 passed against a separate fresh installation |
+
+The inbox cannot infer the property from a matching work order number. The integration test verifies a conflict both before and after a second unit is accepted. The Windows status process previously reported a healthy server but failed on exit. Five consecutive checks returned exit code zero with the new probe. Startup, automatic and manual backups and shutdown passed. These 186 tests used synthetic data. External provider gates remain open.
+
 ## Windows stabilization · 2027-01-01 UTC
 
 Tested `e728dd6` on `stabilization/sinkur-implementation`, based on `cba96ee`. Windows, Node 24.14.0, pnpm 9.15.0 via Corepack, embedded PostgreSQL 16 and headless Chrome. All data and accounts were synthetic. The API and browser ran on loopback. Production email and payment credentials were absent.
