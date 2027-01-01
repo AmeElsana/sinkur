@@ -5,7 +5,7 @@ export async function recordTimeline(
   db: Db,
   input: {
     tenantId: string;
-    aggregateType: "customer" | "job";
+    aggregateType: "customer" | "job" | "tenant" | "property" | "invoice" | "mail_account" | "record";
     aggregateId: string;
     eventType: string;
     actorSubject: string;

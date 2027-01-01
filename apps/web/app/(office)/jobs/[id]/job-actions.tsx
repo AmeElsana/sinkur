@@ -6,7 +6,6 @@ import {
   createFollowOnJob,
   createInvoiceDraft,
   declineScope,
-  issueInvoice,
   scheduleJob,
   transitionJob,
 } from "@/app/actions/dispatch";
@@ -112,13 +111,13 @@ export function JobActions({
             disabled={pending}
             onClick={() =>
               start(async () => {
+                // Drafts never take a number; the invoice page has the explicit "Finalize" step.
                 const inv = await createInvoiceDraft(jobId);
-                await issueInvoice(inv.id);
                 router.push(`/invoices/${inv.id}`);
               })
             }
           >
-            Draft & issue invoice
+            Create invoice draft
           </button>
           <button
             type="button"

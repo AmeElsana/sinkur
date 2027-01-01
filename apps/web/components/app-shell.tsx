@@ -3,15 +3,24 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { AppNav } from "./app-nav";
 
+export type Account = { id: string; displayName: string; roleLabel: string; permissions: string[]; mustChangePassword: boolean };
+
 export function AppShell({
   children,
   width = "full",
+  account = null,
+  licenseNotice = null,
 }: {
   children: React.ReactNode;
   width?: "full" | "medium" | "narrow";
+  account?: Account | null;
+  licenseNotice?: string | null;
 }) {
   const pathname=usePathname();
   if(pathname==="/setup")return <div className="setup-shell">{children}</div>;
+  if(pathname==="/login")return <>{children}</>;
+  // Printable documents render without the navigation.
+  if(pathname?.endsWith("/print"))return <div className="print-shell">{children}</div>;
   const mainClass =
     width === "narrow"
       ? "app-main app-main--narrow"
@@ -25,9 +34,23 @@ export function AppShell({
         <Link href="/" className="app-brand">
           Sinkur
         </Link>
-        <AppNav />
+        <AppNav permissions={account?.permissions ?? null} />
+        {account && (
+          <div className="sidebar-account">
+            <Link href="/account" title={account.roleLabel}>{account.displayName}</Link>
+            <button className="text-action" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.assign("/login"); }}>Sign out</button>
+          </div>
+        )}
       </aside>
-      <div className={mainClass}>{children}</div>
+      <div className={mainClass}>
+        {licenseNotice && (
+          <p className="license-banner" role="status">
+            {licenseNotice}{" "}
+            {(!account || account.permissions.includes("users.manage")) && <Link href="/settings/license">Manage license</Link>}
+          </p>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

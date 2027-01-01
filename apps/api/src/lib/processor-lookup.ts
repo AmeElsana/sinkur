@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, notExists } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import { paymentAttempts, processorSandboxSettlements } from "@sinkur/db";
 
@@ -21,7 +21,7 @@ export async function lookupProcessorSettlement(
       const Stripe = (await import("stripe")).default;
       const stripe = new Stripe(stripeKey);
       const intent = await stripe.paymentIntents.retrieve(processorReference);
-      if (intent.status === "succeeded") {
+      if (intent.status === "succeeded" && intent.metadata?.tenantId === tenantId) {
         return {
           processorReference,
           amountCents: intent.amount_received ?? intent.amount,
@@ -55,7 +55,7 @@ export async function lookupProcessorSettlement(
   };
 }
 
-/** Settlement exists in processor/sandbox but no local attempt row (post-restore orphan). */
+/** Find an unmatched sandbox receipt, even if another receipt for this invoice was reconciled. */
 export async function orphanSettlementForInvoice(
   db: Db,
   tenantId: string,
@@ -69,24 +69,19 @@ export async function orphanSettlementForInvoice(
         eq(processorSandboxSettlements.tenantId, tenantId),
         eq(processorSandboxSettlements.invoiceId, invoiceId),
         eq(processorSandboxSettlements.status, "succeeded"),
+        notExists(
+          db.select({ id: paymentAttempts.id }).from(paymentAttempts).where(and(
+            eq(paymentAttempts.tenantId, processorSandboxSettlements.tenantId),
+            eq(paymentAttempts.processorReference, processorSandboxSettlements.processorReference),
+            eq(paymentAttempts.invoiceId, processorSandboxSettlements.invoiceId),
+            eq(paymentAttempts.status, "succeeded"),
+          )),
+        ),
       ),
     )
     .limit(1);
 
   if (!row) return null;
-
-  const [existingAttempt] = await db
-    .select({ id: paymentAttempts.id })
-    .from(paymentAttempts)
-    .where(
-      and(
-        eq(paymentAttempts.tenantId, tenantId),
-        eq(paymentAttempts.processorReference, row.processorReference),
-      ),
-    )
-    .limit(1);
-
-  if (existingAttempt) return null;
 
   return {
     processorReference: row.processorReference,

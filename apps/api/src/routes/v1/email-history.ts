@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
+import { invoiceNumberFree } from "../../lib/invoice-numbering.js";
 import { and, eq, desc, sql } from "drizzle-orm";
-import { customers, emailDocuments, jobs, invoices, invoiceLines, type Db } from "@sinkur/db";
+import { customers, emailDocuments, jobs, properties, invoices, invoiceLines, type Db } from "@sinkur/db";
 import { requireAdmin } from "../../plugins/tenant-auth.js";
 import { recordTimeline } from "../../lib/timeline.js";
 import { invoiceTotalCents } from "../../lib/invoice-balance.js";
@@ -25,7 +26,9 @@ export async function registerEmailHistory(app:FastifyInstance,db:Db){
    const {tenantId}=req.params;
    const [directory,jobList]=await Promise.all([
      db.select({id:customers.id,name:customers.name,email:customers.email}).from(customers).where(eq(customers.tenantId,tenantId)).orderBy(customers.name),
-     db.select({id:jobs.id,customerId:jobs.customerId,legacyWorkOrderRef:jobs.legacyWorkOrderRef,status:jobs.status}).from(jobs).where(eq(jobs.tenantId,tenantId)).orderBy(desc(jobs.createdAt))
+     db.select({id:jobs.id,customerId:jobs.customerId,legacyWorkOrderRef:jobs.legacyWorkOrderRef,status:jobs.status,line1:properties.line1,unit:properties.unit})
+       .from(jobs).leftJoin(properties, and(eq(properties.id,jobs.propertyId),eq(properties.tenantId,tenantId),eq(properties.customerId,jobs.customerId)))
+       .where(eq(jobs.tenantId,tenantId)).orderBy(desc(jobs.createdAt))
    ]);
    return {customers:directory,jobs:jobList};
  });
@@ -48,7 +51,11 @@ export async function registerEmailHistory(app:FastifyInstance,db:Db){
      if(b.kind==="job"){
        if(doc.legacyInvoiceId)return {status:409,body:{error:"type_conflict",message:"This source is already published as an invoice."}};
        if(doc.legacyJobId){const [published]=await tx.select().from(jobs).where(and(eq(jobs.id,doc.legacyJobId),eq(jobs.tenantId,tenantId)));if(published?.legacyWorkOrderRef===ref&&published.customerId===b.customerId&&doc.progress===(b.status==="completed"?"completed":b.status==="canceled"?"canceled":"not_started")&&doc.documentDescription===b.description?.trim()&&doc.documentDate?.toISOString()===when?.toISOString())return {status:200,body:{id:published.id,created:false,type:"job"}};return {status:409,body:{error:"source_conflict"}};}
-       const [existing]=await tx.select().from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,b.customerId),eq(jobs.legacyWorkOrderRef,ref)));
+       const [existing, another] = await tx.select().from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,b.customerId),eq(jobs.legacyWorkOrderRef,ref))).limit(2);
+       if (another) return {status:409, body:{error:"reference_conflict", message:"Several units share this work order. Review the individual jobs before importing."}};
+       // The inbox form confirms a customer and reference, but no property.
+       // Even one existing unit is not proof that this document belongs to it.
+       if (existing?.propertyId) return {status:409, body:{error:"property_review_required", message:"This work order already has a property. Check its address and unit in Jobs before linking more work."}};
        const desc=b.description!.trim();
        if(existing&&(existing.status!==b.status||existing.legacyDescription!==desc||existing.legacyServiceDate?.toISOString()!==(when?.toISOString())))return {status:409,body:{error:"reference_conflict",message:"This work-order reference already exists with different facts. Review the existing job instead of overwriting it."}};
        const job=existing??(await tx.insert(jobs).values({tenantId,customerId:b.customerId,type:"service_call",status:b.status!,legacyWorkOrderRef:ref,legacyHistorical:b.status!=="unscheduled",legacyDescription:desc,legacyServiceDate:when,createdAt:when??new Date()}).returning())[0]!;
@@ -60,13 +67,17 @@ export async function registerEmailHistory(app:FastifyInstance,db:Db){
      if(doc.legacyInvoiceId){const [published]=await tx.select().from(invoices).where(and(eq(invoices.tenantId,tenantId),eq(invoices.id,doc.legacyInvoiceId)));if(published?.legacyInvoiceRef===ref&&published.customerId===b.customerId&&doc.amountCents===b.totalCents&&doc.balanceDueCents===b.balanceDueCents&&doc.documentDate?.toISOString()===when?.toISOString()&&(doc.invoiceStatus==="void")===(b.status==="void"))return {status:200,body:{id:published.id,created:false,type:"invoice"}};return {status:409,body:{error:"source_conflict"}};}
      let jobId=b.jobId??null;
      const orderRef=normalizeRef(b.orderRef);
-     if(!jobId&&orderRef){const [match]=await tx.select({id:jobs.id}).from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,b.customerId),eq(jobs.legacyWorkOrderRef,orderRef)));jobId=match?.id??null;}
+     if (!jobId && orderRef) {
+       const [match, another] = await tx.select({id:jobs.id}).from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,b.customerId),eq(jobs.legacyWorkOrderRef,orderRef))).limit(2);
+       if (another) return {status:409, body:{error:"job_conflict", message:"Several units share this work order. Select the correct job for the invoice."}};
+       jobId = match?.id ?? null;
+     }
      if(jobId){const [job]=await tx.select().from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.id,jobId),eq(jobs.customerId,b.customerId)));if(!job)return {status:409,body:{error:"job_conflict",message:"Invoice job does not belong to this customer."}};}
      const total=b.totalCents!,balance=b.balanceDueCents!,openingPaid=b.status==="void"?0:total-balance;
      const status=b.status==="void"?"void":balance===0?"paid":openingPaid>0?"partially_paid":"issued";
      const [existing]=await tx.select().from(invoices).where(and(eq(invoices.tenantId,tenantId),eq(invoices.customerId,b.customerId),eq(invoices.legacyInvoiceRef,ref)));
      if(existing&&(existing.openingPaidCents!==openingPaid||existing.currency!=="USD"||existing.jobId!==jobId||existing.legacyInvoiceDate?.toISOString()!==when?.toISOString()||await invoiceTotalCents(tx as unknown as Db,tenantId,existing.id)!==total||(existing.status==="void")!==(status==="void")))return {status:409,body:{error:"reference_conflict",message:"This invoice reference already exists with different opening facts. Review it without overwriting live balances."}};
-     const invoice=existing??(await tx.insert(invoices).values({tenantId,customerId:b.customerId,jobId,legacyInvoiceRef:ref,legacyInvoiceDate:when,openingPaidCents:openingPaid,currency:"USD",status,createdAt:when??new Date(),issuedAt:when}).returning())[0]!;
+     const invoice=existing??(await tx.insert(invoices).values({tenantId,customerId:b.customerId,jobId,legacyInvoiceRef:ref,...(await invoiceNumberFree(tx,tenantId,ref)?{number:ref,numberSource:"imported"}:{}),legacyInvoiceDate:when,openingPaidCents:openingPaid,currency:"USD",status,createdAt:when??new Date(),issuedAt:when}).returning())[0]!;
      if(!existing){
        await tx.insert(invoiceLines).values({tenantId,invoiceId:invoice.id,description:"Original invoice total (imported snapshot)",amountCents:total});
        await recordTimeline(tx as unknown as Db,{tenantId,aggregateType:"customer",aggregateId:b.customerId,eventType:"opening_invoice_imported",actorSubject,payload:{...provenance,invoiceId:invoice.id,jobId,totalCents:total,openingBalanceCents:balance,openingPaidCents:openingPaid,currency:"USD",status}});

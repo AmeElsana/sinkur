@@ -85,11 +85,11 @@ export async function registerEmailWorkspace(app:FastifyInstance,db:Db){
    return db.transaction(async tx=>{
      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${tenantId}))`);
      const existing=await tx.select().from(customers).where(eq(customers.tenantId,tenantId));
-     let created=0,linked=0;const errors:{documentId:string;message:string}[]=[];
+     let created=0,linked=0;const errors:{documentId:string;message:string}[]=[];const linkedTo:{documentId:string;customerId:string}[]=[];
      for(const c of list){
        const [doc]=await tx.select().from(emailDocuments).where(and(eq(emailDocuments.id,c.documentId),eq(emailDocuments.tenantId,tenantId)));
        if(!doc){errors.push({documentId:c.documentId,message:"Source document not found"});continue;}
-       if(doc.customerId){linked++;continue;}
+       if(doc.customerId){linked++;linkedTo.push({documentId:doc.id,customerId:doc.customerId});continue;}
        const email=c.email?.trim().toLowerCase()||null,phone=c.phone?.trim()||null,name=c.name.trim();
        const matches=existing.filter(x=>Boolean(email&&x.email?.toLowerCase()===email)||Boolean(phone&&normPhone(phone)&&x.phones?.some(p=>normPhone(p)===normPhone(phone))));
        if(matches.length>1||matches.length===1&&matches[0]!.name.trim().toLowerCase()!==name.toLowerCase()){errors.push({documentId:c.documentId,message:"Existing client has matching contact details but a different name. Review the directory before importing."});continue;}
@@ -100,9 +100,9 @@ export async function registerEmailWorkspace(app:FastifyInstance,db:Db){
          await recordTimeline(tx as unknown as Db,{tenantId,aggregateType:"customer",aggregateId:customer.id,eventType:"customer_created",actorSubject:req.auth!.clerkUserId,payload:{name:customer.name,source:"email_import",documentId:doc.id}});
          await refreshCustomerSearchVector(tx as unknown as Db,customer.id,customer.name,customer.email);
        }else linked++;
-       await tx.update(emailDocuments).set({customerId:customer.id,clientName:name,clientEmail:email,clientPhone:phone}).where(and(eq(emailDocuments.tenantId,tenantId),eq(emailDocuments.id,doc.id)));
+       await tx.update(emailDocuments).set({customerId:customer.id,clientName:name,clientEmail:email,clientPhone:phone}).where(and(eq(emailDocuments.tenantId,tenantId),eq(emailDocuments.id,doc.id)));linkedTo.push({documentId:doc.id,customerId:customer.id});
      }
-     return {created,linked,errors};
+     return {created,linked,errors,customers:linkedTo};
    });
  });
  app.patch<{Params:Params;Body:Record<string,unknown>}>(root+"/documents/:id",async(req,reply)=>{

@@ -8,7 +8,7 @@ export type HistoryCandidate={
  amountCents:number|null;balanceDueCents:number|null;currency:string|null;progress:string|null;invoiceStatus:string|null;
  legacyJobId:string|null;legacyInvoiceId:string|null;excerpt:string;warning:string|null;
 };
-export type HistoryOptions={customers:{id:string;name:string;email:string|null}[];jobs:{id:string;customerId:string;legacyWorkOrderRef:string|null;status:string}[]};
+export type HistoryOptions={customers:{id:string;name:string;email:string|null}[];jobs:{id:string;customerId:string;legacyWorkOrderRef:string|null;status:string;line1:string|null;unit:string|null}[]};
 const dollars=(n:number|null)=>n===null?"":(n/100).toFixed(2);
 function Form({doc,options,busy,onPublish}:{doc:HistoryCandidate;options:HistoryOptions;busy:boolean;onPublish:(body:Record<string,unknown>)=>void}){
  const [kind,setKind]=useState<"job"|"invoice">(doc.kind==="invoice"?"invoice":"job");
@@ -36,7 +36,12 @@ function Form({doc,options,busy,onPublish}:{doc:HistoryCandidate;options:History
     <label>Currency<select className="input" name="currency" required defaultValue={doc.currency??""}><option value="">Verify currency</option><option value="USD">USD</option>{doc.currency&&doc.currency!=="USD"&&<option disabled value={doc.currency}>{doc.currency} — unsupported for migration</option>}</select></label>
     <label>Invoice disposition<select className="input" value={status} onChange={e=>setStatus(e.target.value)}><option value="opening">Opening balance (derive status from balance)</option><option value="void">Void / canceled invoice</option></select></label>
     <label>Original work-order number, if any<input className="input" name="orderRef" defaultValue={doc.orderRef??""}/></label>
-    <label>Link known job (optional)<select className="input" name="jobId" key={customer}><option value="">Match work-order reference if available, otherwise no job</option>{options.jobs.filter(j=>j.customerId===customer).map(j=><option value={j.id} key={j.id}>{j.legacyWorkOrderRef??j.id.slice(0,8)} · {j.status}</option>)}</select></label>
+    <label>Link known job (optional)<select className="input" name="jobId" key={customer}>
+      <option value="">Match work-order reference if available, otherwise no job</option>
+      {options.jobs.filter(j=>j.customerId===customer).map(j=><option value={j.id} key={j.id}>
+        {[j.legacyWorkOrderRef ?? j.id.slice(0,8), j.line1, j.unit && "Unit " + j.unit, j.status].filter(Boolean).join(" · ")}
+      </option>)}
+    </select></label>
     <p>Enter the source's verified balance. Prior amounts paid are opening facts, not new payments. No charge is made by importing.</p>
   </>}
   <details><summary>View source text</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"260px",overflow:"auto"}}>{doc.excerpt||"No readable text. Verify against your original source."}</pre></details>
@@ -53,7 +58,7 @@ export function HistoryReview({documents,options,busy,onPublish}:{documents:Hist
    <h2>Review work orders and invoices</h2>
    <p>Publish verified history into your native Jobs and Invoices directories. Review work orders first so invoices can link to them by reference. Unverified or unrelated emails remain staged.</p>
    <div className="wizard-table"><table><thead><tr><th>Source</th><th>Detected document</th><th>Reference</th><th>Review</th></tr></thead><tbody>{candidates.map(d=><tr key={d.id}><td>{d.subject}<small>{d.clientName??d.clientEmail??"Unverified customer"}</small></td><td>{d.kind.replaceAll("_"," ")}</td><td>{d.invoiceRef??d.orderRef??"—"}</td><td><button type="button" className="btn" disabled={busy} onClick={()=>setSelected(d.id)}>Review history</button></td></tr>)}</tbody></table></div>
-   {doc&&<Form key={doc.id} doc={doc} options={options} busy={busy} onPublish={onPublish}/>}
+   {doc&&<Form key={doc.id + ":" + doc.customerId} doc={doc} options={options} busy={busy} onPublish={onPublish}/>}
    {!candidates.length&&<p>No pending historical records. Import more email or continue.</p>}
    {published.length>0&&<section><h3>Published history</h3><ul>{published.map(d=><li key={d.id}><Link href={d.legacyInvoiceId?"/invoices/"+d.legacyInvoiceId:"/jobs/"+d.legacyJobId}>{d.invoiceRef??d.orderRef??d.subject}</Link></li>)}</ul></section>}
  </>;

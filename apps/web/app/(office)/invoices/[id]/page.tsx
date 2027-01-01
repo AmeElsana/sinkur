@@ -2,6 +2,7 @@ import Link from "next/link";
 import { apiGet } from "@/lib/server-api";
 import { formatMoney, shortId } from "@/lib/display";
 import { PageHeader } from "@/components/page-header";
+import { InvoiceFinalize } from "./invoice-finalize";
 import { StatusBadge } from "@/components/status-badge";
 import { InvoiceCollectForm } from "./invoice-collect-form";
 
@@ -11,7 +12,7 @@ type Invoice = {
   id: string;
   status: string;
   jobId: string|null;
-  legacyInvoiceRef?:string|null;legacyInvoiceDate?:string|null;openingPaidCents?:number;currency?:string;
+  legacyInvoiceRef?:string|null;number?:string|null;numberSource?:string|null;legacyInvoiceDate?:string|null;openingPaidCents?:number;currency?:string;
   lines: { description: string; amountCents: number }[];
 };
 
@@ -66,7 +67,7 @@ export default async function InvoicePage({
       </Link>
       {invoice ? (
         <>
-          <PageHeader title={`Invoice ${invoice.legacyInvoiceRef??shortId(invoice.id)}`} />
+          <PageHeader title={invoice.number ? `Invoice ${invoice.number}` : invoice.legacyInvoiceRef ? `Invoice ${invoice.legacyInvoiceRef}` : invoice.status === "draft" ? "Draft invoice" : `Invoice ${shortId(invoice.id)}`} />
           <dl className="detail-grid">
             <div>
               <dt>Status</dt>
@@ -130,10 +131,12 @@ export default async function InvoicePage({
               collectRole={fieldView ? "technician" : "dispatcher"}
               allowCard={!fieldView}
             />
-          ) : (
+          ) : fieldView ? (
             <p className="alert alert--muted" style={{ marginTop: "var(--space-6)" }}>
-              Issue this invoice from the job page before collecting.
+              The office finalizes this invoice before it can be collected.
             </p>
+          ) : (
+            <DraftControls invoiceId={invoice.id} number={invoice.number ?? null} />
           )}
         </>
       ) : (
@@ -143,4 +146,12 @@ export default async function InvoicePage({
       )}
     </>
   );
+}
+async function DraftControls({ invoiceId, number }: { invoiceId: string; number: string | null }) {
+  const tenant = process.env.DEV_TENANT_ID!;
+  const [numbering, preview] = await Promise.all([
+    apiGet<{ nextPreview: string }>(`/v1/tenants/${tenant}/invoice-numbering`).catch(() => ({ nextPreview: "next number" })),
+    apiGet<{ proposal: { message: string | null; blocked: boolean } | null }>(`/v1/tenants/${tenant}/invoices/${invoiceId}/preview`).catch(() => null),
+  ]);
+  return <InvoiceFinalize invoiceId={invoiceId} number={number} nextPreview={numbering.nextPreview} proposalMessage={preview?.proposal?.message ?? null} blocked={preview?.proposal?.blocked ?? false} />;
 }

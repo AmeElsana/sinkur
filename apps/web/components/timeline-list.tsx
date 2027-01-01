@@ -14,7 +14,7 @@ export function TimelineList({
     <ul className="timeline">
       {items.map((e, i) => (
         <li key={`${e.type}-${e.at}-${i}`}>
-          <span className="timeline-event">{formatEventType(e.type)}</span>
+          <span className="timeline-event">{e.type === "historical_job_imported" && e.payload?.status === "unscheduled" ? "Job created from imported work order" : formatEventType(e.type)}</span>
           {e.type === "customer_note" && e.payload?.text ? (
             <span className="timeline-note">{String(e.payload.text)}</span>
           ) : null}

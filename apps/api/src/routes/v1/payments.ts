@@ -65,6 +65,12 @@ async function canCollectOnInvoice(
   invoice: { jobId: string | null },
   method: "cash" | "card",
 ) {
+  // Signed-in accounts: billing.finalize records any payment; field.access lets a technician collect cash on an assigned job.
+  if (auth.permissions) {
+    if (auth.permissions.includes("billing.finalize")) return true;
+    if (method === "card" || !auth.permissions.includes("field.access") || !invoice.jobId) return false;
+    return technicianAssignedToJob(db, tenantId, invoice.jobId, auth.clerkUserId);
+  }
   if (method === "card") return requireDispatcher(auth);
   if (requireDispatcher(auth)) return true;
   if (auth.role !== "technician" || !invoice.jobId) return false;
@@ -266,6 +272,9 @@ export async function registerPaymentRoutes(app: FastifyInstance, db: Db) {
       const settlement = await lookupProcessorSettlement(db, tenantId, processorReference);
       if (!settlement || settlement.status !== "succeeded") {
         return reply.status(404).send({ error: "settlement_not_found" });
+      }
+      if (settlement.invoiceId !== invoiceId) {
+        return reply.status(409).send({ error: "settlement_invoice_mismatch" });
       }
 
       const [existing] = await db

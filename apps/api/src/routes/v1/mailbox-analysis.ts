@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { mailboxMessages,mailboxScanRuns,emailDocuments,customers,jobs,type Db } from "@sinkur/db";
+import { mailboxMessages,mailboxScanRuns,customers,jobs,type Db } from "@sinkur/db";
 import { ImapFlow } from "imapflow";
 import { requireAdmin } from "../../plugins/tenant-auth.js";
-import { analyzeMailbox,mailboxMaxFile,normalizeAddress,parseMailboxMessage,validMailbox } from "../../lib/mailbox-analysis.js";
+import { analyzeMailbox,mailboxMaxFile,normalizeAddress,validMailbox } from "../../lib/mailbox-analysis.js";
 import { scanAllFolders } from "../../lib/mailbox-scan.js";
-import { digestFile } from "../../lib/email-digest.js";
+import { ingestRawMessage } from "../../lib/mail/ingest.js";
 import { recordTimeline } from "../../lib/timeline.js";
 import { refreshCustomerSearchVector } from "../../lib/customer-search.js";
 type Params={tenantId:string;id?:string};
@@ -15,16 +15,9 @@ const active=new Map<string,{tenantId:string;account:string;cancel:boolean;clien
 export async function registerMailboxAnalysis(app:FastifyInstance,db:Db){
  const readMessages=(tenantId:string,account:string)=>db.select().from(mailboxMessages).where(and(eq(mailboxMessages.tenantId,tenantId),eq(mailboxMessages.mailboxAddress,account)));
  async function ingest(tenantId:string,account:string,folder:string,bytes:Buffer){
-  const parsed=await parseMailboxMessage(account,folder,bytes);
-  const rows=await db.insert(mailboxMessages).values({...parsed,tenantId}).onConflictDoNothing({target:[mailboxMessages.tenantId,mailboxMessages.mailboxAddress,mailboxMessages.mailKey]}).returning({id:mailboxMessages.id});
-  // Preserve explicit invoice/receipt/work order attachments as staged documents; conversational work detection is independent.
-  if(rows.length&&(/\b(?:invoice|receipt|work order)\b/i.test(parsed.subject)||parsed.attachmentNames.some(a=>/\.(?:pdf|txt|csv)$/i.test(a)))){
-    try{
-      const docs=(await digestFile("mailbox-message.eml",bytes)).filter(d=>d.kind==="invoice"||d.kind==="receipt"||d.kind==="work_order"&&d.orderRef);
-      if(docs.length)await db.insert(emailDocuments).values(docs.map(d=>({...d,tenantId}))).onConflictDoNothing({target:[emailDocuments.tenantId,emailDocuments.fingerprint]});
-    }catch{return {added:rows.length,documentsWarning:true};}
-  }
-  return {added:rows.length,documentsWarning:false};
+  // Shared with connected-account sync: cross-inbox duplicates are marked, explicit documents are staged.
+  const r=await ingestRawMessage(db,{tenantId,account,accountId:null,folder,raw:bytes});
+  return {added:r.added,documentsWarning:r.documentsWarning};
  }
  app.get<{Params:Params;Querystring:{account?:string}}>(root,async(req,reply)=>{
   if(!requireAdmin(req.auth))return reply.code(403).send({error:"admin_required"});
@@ -119,7 +112,8 @@ export async function registerMailboxAnalysis(app:FastifyInstance,db:Db){
     }
    }
    const ref=c.orderRef??c.localRef;
-   const [existing]=await tx.select().from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,customerId!),eq(jobs.legacyWorkOrderRef,ref)));
+   const [existing, another] = await tx.select().from(jobs).where(and(eq(jobs.tenantId,tenantId),eq(jobs.customerId,customerId!),eq(jobs.legacyWorkOrderRef,ref))).limit(2);
+   if (another) return {code:409, body:{error:"job_conflict", message:"Several units share this work order. Review the individual jobs before importing."}};
    if(existing&&existing.status!==b.status)return {code:409,body:{error:"job_conflict",message:"Matching work order already exists with different status; review its native job."}};
    const job=existing??(await tx.insert(jobs).values({tenantId,customerId:customerId!,type:"service_call",status:b.status,legacyWorkOrderRef:ref,legacyServiceDate:when,legacyDescription:b.description.trim(),legacyHistorical:b.status!=="unscheduled",createdAt:when??new Date()}).returning())[0]!;
    for(let i=0;i<c.messageIds.length;i+=500)await tx.update(mailboxMessages).set({publishedJobId:job.id}).where(and(eq(mailboxMessages.tenantId,tenantId),eq(mailboxMessages.mailboxAddress,account),inArray(mailboxMessages.id,c.messageIds.slice(i,i+500))));

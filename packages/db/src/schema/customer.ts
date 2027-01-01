@@ -24,5 +24,8 @@ export const properties = pgTable("properties", {
   city: text("city").notNull(),
   state: text("state").notNull(),
   postal: text("postal").notNull(),
+  unit: text("unit"),
+  buildingKey: text("building_key"),
+  unitKey: text("unit_key"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

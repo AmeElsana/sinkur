@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, boolean, date } from "drizzle-orm/pg-core";
 import { tenants } from "./tenancy.js";
 import { customers, properties } from "./customer.js";
 
@@ -20,6 +20,9 @@ export const jobs = pgTable("jobs", {
   legacyServiceDate: timestamp("legacy_service_date", { withTimezone: true }),
   legacyDescription: text("legacy_description"),
   legacyHistorical: boolean("legacy_historical").notNull().default(false),
+  priority: text("priority").notNull().default("normal"),
+  originalWorkOrderDate: date("original_work_order_date"),
+  requestedCompletionDate: date("requested_completion_date"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

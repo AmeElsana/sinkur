@@ -21,6 +21,10 @@ export const invoices = pgTable("invoices", {
   dueDate: date("due_date"),
   dueDateVerifiedAt: timestamp("due_date_verified_at", { withTimezone: true }),
   issuedAt: timestamp("issued_at", { withTimezone: true }),
+  number: text("number"),
+  numberSource: text("number_source"),
+  templateId: uuid("template_id"),
+  agreementId: uuid("agreement_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -69,3 +69,16 @@ export function formatMoney(cents: number): string {
     cents / 100,
   );
 }
+const KEEP_UPPER = new Set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY NW NE SW SE PO".split(" "));
+/** Normalized addresses are stored upper case for matching; show all-caps words in ordinary case. */
+export function displayAddress(value: string | null | undefined): string {
+  if (!value) return "";
+  return value.replace(/\b([A-Z])([A-Z]+)\b/g, (w, a: string, b: string) => (KEEP_UPPER.has(w) ? w : a + b.toLowerCase()));
+}
+
+export async function sendOps(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown) {
+  const res = await fetch("/api/ops/" + path, { method, headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.message ?? (json.error ? String(json.error).replaceAll("_", " ") : "Request failed"));
+  return json;
+}

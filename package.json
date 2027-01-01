@@ -14,6 +14,8 @@
     "db:ensure": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ensure-sinkur-db.ps1",
     "db:migrate": "pnpm --filter @sinkur/db migrate",
     "db:bootstrap": "pnpm --filter @sinkur/db bootstrap",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "sinkur": "node apps/launcher/bin/sinkur.mjs",
+    "package:release": "pnpm --filter @sinkur/launcher package"
   }
 }

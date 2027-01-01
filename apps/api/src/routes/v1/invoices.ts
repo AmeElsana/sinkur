@@ -1,8 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { allocateInvoiceNumber } from "../../lib/invoice-numbering.js";
+import { proposalCheckForJob } from "../../lib/proposal-policy.js";
+import { and, desc, eq, ilike, lt, or } from "drizzle-orm";
 import type { Db } from "@sinkur/db";
 import { invoiceLines, invoices, jobAssignments, jobScopeLines, jobs } from "@sinkur/db";
-import { requireDispatcher } from "../../plugins/tenant-auth.js";
+import { requireDispatcher, requirePermission } from "../../plugins/tenant-auth.js";
+const canFinalize = (a: Parameters<typeof requirePermission>[0]) => requirePermission(a, "billing.finalize", requireDispatcher);
 import type { RequestAuth } from "../../types/auth.js";
 import { recordTimeline } from "../../lib/timeline.js";
 import { withIdempotency } from "../../lib/idempotency.js";
@@ -39,7 +42,7 @@ async function authorizeJobInvoiceRead(
 export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
   app.get<{
     Params: { tenantId: string };
-    Querystring: { status?: string; cursor?: string; limit?: string };
+    Querystring: { status?: string; cursor?: string; limit?: string; q?: string };
   }>("/v1/tenants/:tenantId/invoices", async (request, reply) => {
     if (!requireDispatcher(request.auth)) {
       return reply.status(403).send({ error: "forbidden" });
@@ -51,6 +54,12 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
 
     const conditions = [eq(invoices.tenantId, tenantId)];
     if (statusFilter) conditions.push(eq(invoices.status, statusFilter));
+    const q = request.query.q?.trim();
+    if (q) {
+      if (q.length > 80) return reply.status(400).send({ error: "invalid_query" });
+      // Reference search; LIKE wildcards in the query are matched literally.
+      conditions.push(ilike(invoices.legacyInvoiceRef, `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`));
+    }
     if (cursor) {
       conditions.push(
         or(
@@ -203,39 +212,43 @@ export async function registerInvoiceRoutes(app: FastifyInstance, db: Db) {
   app.post<{ Params: { tenantId: string; invoiceId: string } }>(
     "/v1/tenants/:tenantId/invoices/:invoiceId/issue",
     async (request, reply) => {
-      if (!requireDispatcher(request.auth)) {
+      if (!canFinalize(request.auth)) {
         return reply.status(403).send({ error: "forbidden" });
       }
       const { tenantId, invoiceId } = request.params;
       const auth = request.auth!;
 
       return withIdempotency(db, request, reply, tenantId, true, {}, async () => {
-        const [invoice] = await db
-          .select()
-          .from(invoices)
-          .where(and(eq(invoices.tenantId, tenantId), eq(invoices.id, invoiceId)))
-          .limit(1);
-        if (!invoice) return { status: 404, body: { error: "not_found" } as object };
-        if (invoice.status !== "draft") {
-          return { status: 409, body: { error: "not_draft" } as object };
-        }
-
-        const [updated] = await db
-          .update(invoices)
-          .set({ status: "issued", issuedAt: new Date() })
-          .where(eq(invoices.id, invoiceId))
-          .returning();
-
-        await recordTimeline(db, {
-          tenantId,
-          aggregateType: invoice.jobId?"job":"customer",
-          aggregateId: invoice.jobId??invoice.customerId,
-          eventType: "invoice_issued",
-          actorSubject: auth.clerkUserId,
-          payload: { invoiceId },
+        // Finalizing is the only step that assigns an invoice number, in the same transaction as the status change.
+        const result = await db.transaction(async (tx) => {
+          const [invoice] = await tx
+            .select()
+            .from(invoices)
+            .where(and(eq(invoices.tenantId, tenantId), eq(invoices.id, invoiceId)))
+            .for("update");
+          if (!invoice) return { status: 404, body: { error: "not_found" } as object };
+          if (invoice.status !== "draft") {
+            return { status: 409, body: { error: "not_draft" } as object };
+          }
+          const check = invoice.jobId ? await proposalCheckForJob(tx as unknown as Db, tenantId, invoice.jobId) : null;
+          if (check?.blocked) return { status: 409, body: { error: "proposal_required", message: check.message } as object };
+          const number = invoice.number ?? (await allocateInvoiceNumber(tx, tenantId));
+          const [updated] = await tx
+            .update(invoices)
+            .set({ status: "issued", issuedAt: new Date(), number, numberSource: invoice.numberSource ?? "sequence" })
+            .where(eq(invoices.id, invoiceId))
+            .returning();
+          await recordTimeline(tx as unknown as Db, {
+            tenantId,
+            aggregateType: invoice.jobId?"job":"customer",
+            aggregateId: invoice.jobId??invoice.customerId,
+            eventType: "invoice_issued",
+            actorSubject: auth.clerkUserId,
+            payload: { invoiceId, number },
+          });
+          return { status: 200, body: { id: updated!.id, status: updated!.status, number, ...(check?.message ? { warning: check.message } : {}) } };
         });
-
-        return { status: 200, body: { id: updated!.id, status: updated!.status } };
+        return result;
       });
     },
   );

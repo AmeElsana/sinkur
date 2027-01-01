@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { docxText, splitMbox } from "./doc-text.js";
 
 export const kinds = ["work_order","receipt","update","invoice","unknown"] as const;
 export const statuses = ["not_started","in_progress","blocked","completed","canceled"] as const;
@@ -13,9 +14,14 @@ type Source = {sourceName:string; subject:string; sender:string; text:string; fi
 export function extract(source: Source) {
   const text = source.text.slice(0,40000);
   const input = source.subject + "\n" + text;
-  const ref = /\b(?:work\s*order|w\.?o\.?|project|job)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,39})\b/i.exec(input)
+  // A filename such as "historic-job-2026.txt" is only a fallback when
+  // the document itself has no labeled reference.
+  const ref = /^\s*(?:work\s*order|w\.?o\.?|project|job)\s*(?:(?:number|no\.?|id)\s*)?[:#]\s*([A-Z0-9][A-Z0-9-]{1,39})\b/im.exec(text)
+    ?? /\b(?:work\s*order|w\.?o\.?|project|job)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,39})\b/i.exec(input)
     ?? /\b(WO[- ]\d{2,})\b/i.exec(input);
-  const invoiceRef = /\b(?:invoice|inv\.?)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,79})\b/i.exec(input)?.[1] ?? /\b(INV[- ]\d{2,})\b/i.exec(input)?.[1] ?? null;
+  const invoiceRef = /^\s*(?:invoice|inv\.?)\s*(?:(?:number|no\.?|id)\s*)?[:#]\s*([A-Z0-9][A-Z0-9-]{1,79})\b/im.exec(text)?.[1]
+    ?? /\b(?:invoice|inv\.?)\s*(?:(?:number|no\.?|id)\s*)?[:#-]\s*([A-Z0-9][A-Z0-9-]{1,79})\b/i.exec(input)?.[1]
+    ?? /\b(INV[- ]\d{2,})\b/i.exec(input)?.[1] ?? null;
   const kind = /\breceipt\b/i.test(source.subject)||/^\s*receipt\s*$/im.test(text) ? "receipt" : invoiceRef || /\binvoice\b/i.test(source.subject) || /^\s*invoice\s*$/im.test(text) ? "invoice"
     : /\breceipt\b|\bamount paid\b|\btotal paid\b/i.test(input) ? "receipt"
     : /\b(?:progress update|status update)\b/i.test(input) ? "update"
@@ -53,7 +59,7 @@ export function extract(source: Source) {
     progress:finalKind==="work_order"||finalKind==="update" ? progress:null, warning:source.warning??null};
 }
 const hash=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
-async function pdfText(bytes:Buffer) {
+export async function pdfText(bytes:Buffer) {
   const dir=await mkdtemp(join(tmpdir(),"sinkur-pdf-"));
   try {
     const path=join(dir,"input.pdf");
@@ -88,12 +94,15 @@ async function document(name:string,bytes:Buffer,subject:string,sender:string,co
   else if (/\.pdf$/i.test(name)||contentType==="application/pdf") {
     try { text=await pdfText(bytes); if(!text) warning="Scanned PDF or no readable text. Review manually."; }
     catch { warning="PDF text extraction failed. Verify the source and enter details manually."; }
+  } else if (/\.docx$/i.test(name)||contentType.includes("wordprocessingml")) {
+    text=docxText(bytes)??""; if(!text) warning="Word document could not be read. Review manually.";
   } else if (/\.(txt|csv)$/i.test(name)||contentType==="text/plain"||contentType==="text/csv") text=bytes.toString("utf8");
   else warning="Unsupported attachment; enter relevant details manually.";
   return extract({sourceName:name,subject,sender,text,fingerprint:hash(bytes),warning,sourceDate});
 }
-export async function digestFile(name:string,bytes:Buffer) {
+export async function digestFile(name:string,bytes:Buffer):Promise<ReturnType<typeof extract>[]> {
   if(bytes.length>maxFile) throw new Error("File exceeds 4 MB");
+  if(/\.mbox$/i.test(name)){const out=[];for(const [i,m] of splitMbox(bytes).slice(0,200).entries())out.push(...await digestFile(`${name}#${i+1}.eml`,m));return out;}
   if(!/\.eml$/i.test(name)) return [await document(name,bytes,name,"")];
   const mail=await simpleParser(bytes,{skipImageLinks:true,skipHtmlToText:false});
   const subject=mail.subject??name, sender=mail.from?.text??"";

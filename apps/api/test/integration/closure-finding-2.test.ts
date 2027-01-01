@@ -102,6 +102,14 @@ describe.runIf(run)("closure finding 2 — orphan settlement reconcile gate", ()
     const blockedBody = (await blocked.json()) as { error?: string };
     expect(blockedBody.error).toBe("reconcile_required");
 
+    const mismatch = await fetch(`${base}/v1/tenants/${tenantId}/payments/reconcile`, {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({ processorReference: processorRef, invoiceId: crypto.randomUUID() }),
+    });
+    expect(mismatch.status).toBe(409);
+    expect(await mismatch.json()).toMatchObject({ error: "settlement_invoice_mismatch" });
+
     const reconcile = await fetch(`${base}/v1/tenants/${tenantId}/payments/reconcile`, {
       method: "POST",
       headers: { ...adminHeaders, "idempotency-key": `c2-reconcile-${processorRef}` },

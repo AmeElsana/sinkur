@@ -12,7 +12,7 @@ async function forward(request:Request,ctx:Context){
   const body=post?await request.text():undefined;
   if(body&&Buffer.byteLength(body)>32*1024*1024)return Response.json({error:"too_large"},{status:413});
   const query=get?new URLSearchParams({account:new URL(request.url).searchParams.get("account")??""}).toString():"";
-  const res=await fetch(`${base}/v1/tenants/${tenant}/mailbox-analysis/${action.join("/")}${query?"?"+query:""}`,{method:request.method,headers:apiHeaders("admin"),body:post?body||"{}":undefined,cache:"no-store"});
+  const res=await fetch(`${base}/v1/tenants/${tenant}/mailbox-analysis/${action.join("/")}${query?"?"+query:""}`,{method:request.method,headers:(await apiHeaders("admin")),body:post?body||"{}":undefined,cache:"no-store"});
   return new Response(await res.text(),{status:res.status,headers:{"content-type":"application/json"}});
  }catch{return Response.json({error:"api_unavailable"},{status:502});}
 }

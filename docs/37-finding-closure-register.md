@@ -37,6 +37,8 @@ Recorded disposition for partial work and cancel-before-labor is in the **Decisi
 
 ## Evidence log
 
+The December 2 entries for findings 1 and 2 verified local test hooks. They did not include a restore or external provider rehearsal. The following local restore results extend that coverage. Both provider gates remain open.
+
 Append rows as tests run (see [38](38-closure-test-plan.md) §4):
 
 | ID | Environment | Actor | Result | Evidence ref | Review date | Status |
@@ -46,3 +48,5 @@ Append rows as tests run (see [38](38-closure-test-plan.md) §4):
 | 3 | local pilot 2026-12-02 | engineering | Pass | apps/api/test/integration/scenario2-billing.test.ts | 2026-12-02 | Closed |
 | 7 | local pilot 2026-12-02 | engineering | Pass | apps/api/test/integration/closure-finding-7.test.ts | 2026-12-02 | Closed |
 | 17 | local pilot 2026-12-02 | engineering | Pass | scenario2-billing (409 second draft) | 2026-12-02 | Closed |
+| 1 | Windows PostgreSQL 16, `e728dd6` | Codex | Same-business restore invalidated sessions and retained revocations and password changes | [Recovery tests](../apps/api/test/integration/restore-gates.test.ts) | 2027-01-01 UTC | IdP proof pending |
+| 2 | Windows PostgreSQL 16, `e728dd6` | Codex | Same-business restore retained sandbox receipts and blocked repeat collection | [Recovery tests](../apps/api/test/integration/restore-gates.test.ts) | 2027-01-01 UTC | Processor proof pending |

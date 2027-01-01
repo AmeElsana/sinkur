@@ -17,9 +17,9 @@ const STATUSES = ["", "draft", "issued", "partially_paid", "paid","void"] as con
 export default async function InvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cursor?: string; status?: string }>;
+  searchParams: Promise<{ cursor?: string; status?: string; q?: string }>;
 }) {
-  const { cursor, status } = await searchParams;
+  const { cursor, status, q } = await searchParams;
   if (!tenantId) {
     return (
       <>
@@ -32,6 +32,7 @@ export default async function InvoicesPage({
   const qs = new URLSearchParams();
   if (cursor) qs.set("cursor", cursor);
   if (status) qs.set("status", status);
+  if (q?.trim()) qs.set("q", q.trim().slice(0, 80));
   qs.set("limit", "25");
 
   let data: InvoiceList = { items: [] };
@@ -55,6 +56,11 @@ export default async function InvoicesPage({
           </Link>
         ))}
       </div>
+      <form method="get" className="btn-group" style={{ marginBottom: "var(--space-4)" }} role="search">
+        {status && <input type="hidden" name="status" value={status} />}
+        <input className="input" style={{ maxWidth: 280 }} type="search" name="q" maxLength={80} defaultValue={q ?? ""} placeholder="Invoice number" aria-label="Search invoice number" />
+        <button className="btn btn-secondary" type="submit">Search</button>
+      </form>
       <table className="data-table">
         <thead>
           <tr>
@@ -90,7 +96,7 @@ export default async function InvoicesPage({
       {data.items.length === 0 ? (
         <p className="alert alert--muted">No invoices for this filter.</p>
       ) : null}
-      <CursorPager basePath="/invoices" searchParams={{ status }} nextCursor={data.nextCursor} />
+      <CursorPager basePath="/invoices" searchParams={{ status, q }} nextCursor={data.nextCursor} />
     </>
   );
 }
