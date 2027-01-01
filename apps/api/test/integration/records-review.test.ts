@@ -165,7 +165,21 @@ describe.runIf(Boolean(tenant && process.env.RUN_INTEGRATION_TESTS && fixtures))
       return result.body;
     };
     const a = await accept(first.id);
+    // Project inbox has no confirmed unit. Even a single matching job must
+    // not absorb a new document on the strength of a shared reference.
+    const inboxText = `Work order: ${ref}\nDescription: ${a.record.data.scope.value}`;
+    const upload = await api("/email-workspace/import", { method: "POST", json: {
+      files: [{ name: "order-" + ref + ".txt", data: Buffer.from(inboxText).toString("base64") }],
+    } });
+    expect(upload.status).toBe(200);
+    const source = (await api("/email-workspace")).body.documents.find((d: { orderRef: string }) => d.orderRef === ref);
+    const publishOrder = () => api("/email-workspace/history/publish", { method: "POST", json: {
+      kind: "job", documentId: source.id, customerId: a.customerId, reference: ref,
+      status: "unscheduled", eventDate: null, description: a.record.data.scope.value,
+    } });
+    expect(await publishOrder()).toMatchObject({ status: 409, body: { error: "property_review_required" } });
     const b = await accept(second.id);
+    expect(await publishOrder()).toMatchObject({ status: 409, body: { error: "reference_conflict" } });
     const c = await accept(split.body.record.id);
     expect(new Set([a.customerId, b.customerId, c.customerId]).size).toBe(1);
     expect(new Set([a.propertyId, b.propertyId, c.propertyId]).size).toBe(3);

@@ -110,6 +110,7 @@ Tenant-scoped IDs on all rows.
 - `job_links`: `predecessor_job_id`, `successor_job_id`, `link_type` (`follow_on` | `callback`) for finding **3**.
 - `payment_attempts`: `processor_reference` unique per tenant where set; supports lookup/reconcile (finding **2**).
 - A work order reference identifies a job within a tenant, customer and exact unit-level property. Migration 0023 keeps one unassigned job per reference and allows separate properties on the same order. Historical imports must surface ambiguous references for review. Reopen an accepted record before changing its location. Existing linked jobs stay in history.
+- Project inbox can create an unassigned job from a confirmed work order. Its form does not confirm a property, so a new document cannot automatically attach to a property-specific job, even when only one exists. Republishing the same source still returns the original job.
 
 ## 8. API surface
 
