@@ -53,7 +53,7 @@ pnpm --filter @sinkur/launcher test
 ACCOUNTS_BASE_URL=http://localhost:3100 npx playwright test e2e/accounts.spec.ts   # web in SINKUR_AUTH_MODE=local on a business with no accounts
 ```
 
-Running Sinkur the way customers do: see [deployment.md](deployment.md) (`pnpm sinkur start --open`). The launcher refuses to run as root; in a root-only container run it as an unprivileged user (for example `setpriv --reuid=65534 --regid=65534 --clear-groups`).
+Running Sinkur the way customers do: see [deployment.md](deployment.md). The easiest way is `./Start-Sinkur.command` (macOS), `Start-Sinkur.cmd` (Windows) or `./start-sinkur.sh` (Linux), which fetch a checked Node and pnpm, install, build and start. With your own pnpm 9.15: `pnpm install && pnpm --filter @sinkur/web build && pnpm sinkur start --open`. On a Mac where Corepack offers a different pnpm, use `npm install -g pnpm@9.15.0` instead. The launcher refuses to run as root; in a root-only container run it as an unprivileged user (for example `setpriv --reuid=65534 --regid=65534 --clear-groups`).
 
 Run Playwright smoke tests against the production build (`node apps/web/server.mjs`), not `next dev`: file-upload specs race hydration in dev mode. A fresh tenant redirects `/` to `/setup` until onboarding is finished.
 

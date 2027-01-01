@@ -52,6 +52,9 @@ describe.runIf(enabled)("local accounts, roles, network access and backups", () 
       api("/auth/bootstrap", { method: "POST", json: { email: "owner@fictional.example", displayName: "Racing Owner", password: OWNER_PW } }),
     ]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
+    // Creating the owner signs them in, so the account list shows a sign-in time straight away.
+    const first = (a.status === 201 ? a : b).body.token;
+    expect((await api("/auth/me", { session: first })).body.user.lastLoginAt).toBeTruthy();
     const s = await login("owner@fictional.example", OWNER_PW);
     expect(s.status).toBe(200);
     owner = s.body.token;

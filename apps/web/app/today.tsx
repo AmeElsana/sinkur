@@ -111,6 +111,7 @@ export function Today({ workspace, briefing, technician, review = null, mail = n
       <p className="kicker">{briefing ? "AI briefing" : "Dispatch briefing"}</p>
       {!workspace ? <p>Dispatch data is unavailable. <button className="retry" onClick={() => router.refresh()}>Retry</button></p>
         : followups.length ? <a href="#followups">{briefing || `${followups.length} ${followups.length === 1 ? "job needs" : "jobs need"} a visit time.`} <span aria-hidden="true">↗</span></a>
+        : !workspace.activeJobs.length && !workspace.visits.length ? <p>No open jobs yet. <Link href="/email-workspace">Import work orders</Link> or start a <Link href="/queue#new-call">new call</Link>.</p>
         : <p>All open jobs have been scheduled.</p>}</div></section><button className="brief-dismiss text-action" aria-label="Dismiss today's briefing" onClick={() => todayKey && void saveDismiss(todayKey)}>Dismiss</button></div>,
         review: review && review.count > 0 ? <section className="dispatch-brief review-notice" aria-label="Needs review"><div><p className="kicker">Needs review</p>
       <Link href="/review">{review.count} {review.count === 1 ? "item needs" : "items need"} your confirmation{review.urgent ? ` · ${review.urgent} urgent` : ""} <span aria-hidden="true">→</span></Link></div></section> : null,

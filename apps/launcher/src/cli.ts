@@ -100,7 +100,7 @@ async function start(l: Layout, opts: { open: boolean }) {
   const lan = c.lan || (await lanFromDb(url, c.tenantId));
   const webUrl = `http://localhost:${c.ports.web}`;
   const root = appRoot();
-  const env = { ...baseEnv(), NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", SINKUR_DATA_DIR: l.dataDir, SINKUR_BACKUP_DIR: l.backupsDir, SINKUR_AUTH_MODE: "local", SINKUR_FIRST_RUN_WIZARD: "1" };
+  const env = { ...baseEnv(), NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", SINKUR_DATA_DIR: l.dataDir, SINKUR_BACKUP_DIR: l.backupsDir, SINKUR_AUTH_MODE: "local", SINKUR_FIRST_RUN_WIZARD: "1", SINKUR_VERSION: VERSION };
   const events = (m: string) => say(`[${new Date().toISOString()}] ${m}`);
   const api = new Supervised({ name: "api", command: process.execPath, args: ["--import", "tsx", join(root, "apps", "api", "src", "main.ts")], cwd: join(root, "apps", "api"), env: { ...env, DATABASE_URL: url, API_PORT: String(c.ports.api), API_HOST: "127.0.0.1", WEB_ORIGIN: webUrl }, logFile: join(l.logsDir, "api.log") }, events);
   const web = new Supervised({ name: "web", command: process.execPath, args: [join(root, "apps", "web", "server.mjs")], cwd: join(root, "apps", "web"), env: { ...env, PORT: String(c.ports.web), API_URL: `http://127.0.0.1:${c.ports.api}`, DEV_TENANT_ID: c.tenantId, SINKUR_LAN: lan ? "1" : "0" }, logFile: join(l.logsDir, "web.log") }, events);

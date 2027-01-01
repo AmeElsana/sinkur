@@ -1,6 +1,6 @@
 {
   "name": "@sinkur/launcher",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Starts and supervises Sinkur on one computer: its own PostgreSQL, the API and the web app.",

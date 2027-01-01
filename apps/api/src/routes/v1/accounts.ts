@@ -76,7 +76,7 @@ export async function registerAccounts(app: FastifyInstance, db: Db) {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"bootstrap:" + tenantId}))`);
       const [r] = await tx.select({ n: count() }).from(localUsers).where(eq(localUsers.tenantId, tenantId));
       if (Number(r?.n ?? 0) > 0) return null;
-      const [u] = await tx.insert(localUsers).values({ tenantId, email, displayName, passwordHash, rolePreset: "owner" }).returning();
+      const [u] = await tx.insert(localUsers).values({ tenantId, email, displayName, passwordHash, rolePreset: "owner", lastLoginAt: new Date() }).returning();
       return u!;
     });
     if (!created) return reply.code(409).send({ error: "already_set_up", message: "An owner account already exists. Sign in instead." });

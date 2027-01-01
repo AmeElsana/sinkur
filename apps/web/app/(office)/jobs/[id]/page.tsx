@@ -49,6 +49,7 @@ export default async function JobPage({
   let timeline: Timeline["items"] = [];
   let invoices: JobInvoices["items"] = [];
   let error: string | null = null;
+  let customerName: string | null = null;
   let workspace: Workspace | null = null;
   let staff: { key: string; label: string }[] = [];
   let proposal: { required: boolean; blocked: boolean; message: string | null } | null = null;
@@ -58,6 +59,7 @@ export default async function JobPage({
     job = await apiGet<Job>(`/v1/tenants/${tenantId}/jobs/${id}`, readRole);
     const tl = await apiGet<Timeline>(`/v1/tenants/${tenantId}/jobs/${id}/timeline`, readRole);
     timeline = tl.items;
+    if (!fieldView) customerName = await apiGet<{ name: string }>(`/v1/tenants/${tenantId}/customers/${job.customerId}`, "dispatcher").then((c) => c.name, () => null);
     const inv = await apiGet<JobInvoices>(`/v1/tenants/${tenantId}/jobs/${id}/invoices`, readRole);
     invoices = inv.items;
     if (!fieldView) {
@@ -111,8 +113,8 @@ export default async function JobPage({
           <div>
             <dt>Customer</dt>
             <dd>
-              <Link href={`/customers/${job.customerId}`} className="mono">
-                {shortId(job.customerId)}
+              <Link href={`/customers/${job.customerId}`} className={customerName ? undefined : "mono"}>
+                {customerName ?? shortId(job.customerId)}
               </Link>
             </dd>
           </div>

@@ -7,6 +7,7 @@ Sinkur runs on one computer in the office. It has its own database and keeps eve
 | How | Who it is for | Command |
 | --- | --- | --- |
 | Portable start from a source folder | Pilots and evaluators | Double-click `Start-Sinkur.cmd` (Windows) or `Start-Sinkur.command` (macOS), or run `./start-sinkur.sh` (Linux) |
+| From a checkout with your own pnpm 9.15 | Engineers trying the customer setup | `pnpm install && pnpm --filter @sinkur/web build && pnpm sinkur start --open` |
 | Installed release | Customers | `sinkur start --open` (the installer adds a shortcut) |
 | Development | Engineers | `pnpm dev:api`, `pnpm dev:web` with your own PostgreSQL. See `START-HERE.md`. |
 
